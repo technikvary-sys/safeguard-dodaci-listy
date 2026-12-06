@@ -1,1 +1,1 @@
-# Pravidla ponechána prázdná
+
