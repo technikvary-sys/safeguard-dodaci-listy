@@ -47,10 +47,13 @@
   .price-opt-input { width:112px; margin:0; padding:6px 8px; font-size:13px; }
   .total-bar { background:var(--peach); border:2px solid #000; border-radius:10px; padding:11px 14px; display:flex; justify-content:space-between; align-items:center; font-weight:800; font-size:14px; margin-top:8px; gap:8px; flex-wrap:wrap; }
 
-  .sig-wrap { border:1px dashed #64748b; border-radius:8px; background:#fff; touch-action:none; overflow:hidden; }
-  .sig-canvas { width:100%; height:140px; display:block; touch-action:none; }
-  .sup-sig-preview { border:1px solid #cbd5e1; border-radius:8px; background:#fff; padding:8px; display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
-  .sup-sig-preview img { max-height:46px; max-width:150px; object-fit:contain; }
+  .sig-wrap { border:2px dashed #64748b; border-radius:10px; background:#fff; touch-action:none; overflow:hidden; }
+  .sig-canvas { width:100%; height:180px; display:block; touch-action:none; }
+  .sig-canvas-lg { width:100%; height:260px; display:block; touch-action:none; }
+  .sup-sig-preview { border:1px solid #cbd5e1; border-radius:8px; background:#fff; padding:8px 10px; display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; min-height:58px; }
+  .sup-sig-preview img { max-height:56px; max-width:170px; object-fit:contain; }
+  .cust-sig-box { border:1.5px dashed #64748b; border-radius:10px; background:#fff; padding:10px; min-height:90px; display:flex; align-items:center; justify-content:center; cursor:pointer; margin-bottom:8px; }
+  .cust-sig-box img { max-height:78px; max-width:100%; object-fit:contain; }
 
   .list-card { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
   .list-card-main { flex:1; min-width:0; }
@@ -65,7 +68,7 @@
 
   .modal-backdrop { display:none; position:fixed; inset:0; background:rgba(15,23,42,.65); z-index:50; align-items:flex-end; justify-content:center; }
   .modal-backdrop.open { display:flex; }
-  .modal-sheet { background:#fff; width:100%; max-width:720px; max-height:90vh; border-radius:16px 16px 0 0; padding:16px; overflow-y:auto; }
+  .modal-sheet { background:#fff; width:100%; max-width:720px; max-height:92vh; border-radius:16px 16px 0 0; padding:16px; overflow-y:auto; }
   .modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
   .modal-header h2 { margin:0; font-size:17px; }
 
@@ -76,7 +79,9 @@
 
   /* CERNOBILY TISKOVY FORMULAR */
   .dl-sheet { width:210mm; min-height:280mm; background:#fff; padding:10mm 11mm; color:#000; font-family:Arial,Helvetica,sans-serif; box-shadow:0 6px 24px rgba(0,0,0,.35); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-  .dl-top { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:5px; }
+  .dl-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:10px; }
+  .dl-top-left { display:flex; align-items:center; gap:12px; }
+  .dl-logo-img { max-height:38px; max-width:135px; object-fit:contain; }
   .dl-title { font-size:23px; font-weight:900; letter-spacing:.4px; }
   .dl-num-wrap { display:flex; align-items:center; gap:8px; font-size:12px; font-style:italic; }
   .dl-num-box { background:#efefef; padding:5px 12px; min-width:140px; font-style:normal; font-weight:700; font-size:14px; text-align:center; border:1.5px solid #000; }
@@ -190,16 +195,17 @@
       <div id="editorSupSigBox" style="font-size:12px;color:#64748b;">Podpis zatím není uložen</div>
       <button class="btn btn-outline btn-sm" type="button" onclick="openSupSigModal()">✍️ Nakreslit / změnit</button>
     </div>
-    <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;cursor:pointer;">
+    <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px;cursor:pointer;">
       <input id="dlIncludeSupSig" type="checkbox" style="width:auto;margin:0;" />
       <span>Vložit můj podpis na tento dodací list</span>
     </label>
 
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-      <label style="margin:0;">Podpis odběratele (prstem na displej)</label>
-      <button class="btn btn-danger btn-sm" type="button" onclick="clearSignature()">Smazat podpis</button>
+    <label>Podpis odběratele</label>
+    <div id="editorCustSigBox" class="cust-sig-box" onclick="openCustSigModal()"></div>
+    <div class="row-2">
+      <button class="btn btn-orange" type="button" onclick="openCustSigModal()">✍️ Podepsat (velké okno)</button>
+      <button class="btn btn-danger" type="button" onclick="clearSignature()">Smazat podpis</button>
     </div>
-    <div class="sig-wrap"><canvas id="sigCanvas" class="sig-canvas"></canvas></div>
   </div>
 
   <div class="row-2" style="margin-bottom:10px;">
@@ -226,6 +232,18 @@
 </section>
 
 <section id="view-settings" class="view">
+  <div class="card">
+    <div class="card-title"><span>Logo firmy (na dodací list / PDF)</span></div>
+    <div class="sup-sig-preview">
+      <div id="settingsLogoBox" style="font-size:12px;color:#64748b;">Logo zatím není nastaveno</div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-orange btn-sm" type="button" onclick="document.getElementById('logoFileInput').click()">🖼️ Vybrat</button>
+        <button class="btn btn-danger btn-sm" type="button" onclick="removeCompanyLogo()">✕</button>
+      </div>
+    </div>
+    <input id="logoFileInput" type="file" accept="image/*" style="display:none;" onchange="onLogoFileSelected(this)" />
+  </div>
+
   <div class="card">
     <div class="card-title"><span>Můj stálý podpis (dodavatel)</span></div>
     <div class="sup-sig-preview">
@@ -255,11 +273,11 @@
   </div>
 
   <div class="card">
-    <div class="card-title"><span>Ruční záloha dat (JSON)</span></div>
-    <button class="btn btn-outline btn-block" style="margin-bottom:8px;" type="button" onclick="exportBackup()">Sdílet / Uložit zálohu (JSON)</button>
-    <label>Obnovit ze zálohy (vložte JSON text)</label>
-    <textarea id="importJsonText" rows="3" placeholder="Vložte obsah zálohy..."></textarea>
-    <button class="btn btn-orange btn-block" type="button" onclick="importBackup()">Obnovit data</button>
+    <div class="card-title"><span>Záloha dat do souboru (.json)</span></div>
+    <button class="btn btn-primary btn-block" style="margin-bottom:8px;" type="button" onclick="saveBackupFile()">💾 Uložit zálohu jako soubor (.json)</button>
+    <button class="btn btn-outline btn-block" style="margin-bottom:8px;" type="button" onclick="shareBackupFile()">📤 Sdílet soubor zálohy</button>
+    <button class="btn btn-orange btn-block" type="button" onclick="triggerImportBackupFile()">📂 Obnovit ze souboru (.json)</button>
+    <input id="backupFileInput" type="file" accept="*/*" style="display:none;" onchange="onWebBackupFileSelected(this)" />
   </div>
 </section>
 
@@ -274,10 +292,22 @@
   <div class="modal-sheet">
     <div class="modal-header"><h2>Můj podpis (dodavatel)</h2><button class="btn btn-outline btn-sm" onclick="closeModal('modalSupSig')">Zavřít</button></div>
     <p style="font-size:13px;color:#475569;margin-top:0;">Podepište se prstem níže. Podpis se uloží pro všechny dodací listy.</p>
-    <div class="sig-wrap" style="margin-bottom:10px;"><canvas id="supSigCanvas" class="sig-canvas"></canvas></div>
+    <div class="sig-wrap" style="margin-bottom:12px;"><canvas id="supSigCanvas" class="sig-canvas"></canvas></div>
     <div class="row-2">
       <button class="btn btn-danger" type="button" onclick="clearSupSignature()">Smazat</button>
       <button class="btn btn-success" type="button" onclick="saveSupSignature()">Uložit můj podpis</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalCustSig" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-header"><h2>Podpis odběratele</h2><button class="btn btn-outline btn-sm" onclick="closeModal('modalCustSig')">Zavřít</button></div>
+    <p style="font-size:13px;color:#475569;margin-top:0;">Předejte telefon zákazníkovi k podpisu prstem do bílého pole níže.</p>
+    <div class="sig-wrap" style="margin-bottom:12px;"><canvas id="custSigCanvas" class="sig-canvas-lg"></canvas></div>
+    <div class="row-2">
+      <button class="btn btn-danger" type="button" onclick="clearCustModalSignature()">Smazat</button>
+      <button class="btn btn-success" type="button" onclick="saveCustSignature()">✅ Použít podpis</button>
     </div>
   </div>
 </div>
@@ -354,7 +384,7 @@ function defaultData() {
       companyName:"SAFEGUARD SERVICE, a.s.", companyAddress:"Nádražní 316, 357 35 Chodov",
       companyIco:"25241303", companyDic:"CZ25241303", showDic:false,
       companyContact:"roman.bilsky@safeguard.cz",
-      defaultExpedoval:"", nextSeq:1, supplierSignature:""
+      defaultExpedoval:"", nextSeq:1, supplierSignature:"", companyLogo:""
     },
     materials: [
       {id:"m1",name:"Kabel SYKFY 4x2x0,5",unit:"m",price:"",code:"KAB-01"},
@@ -420,7 +450,7 @@ function fillEditorFromNote() {
   dlSpz.value = currentNote.spz; dlExpedoval.value = currentNote.expedoval;
   dlPrevzal.value = currentNote.prevzal; dlHandoverDate.value = currentNote.handoverDate;
   dlNote.value = currentNote.note; dlIncludeSupSig.checked = currentNote.includeSupplierSig !== false;
-  renderSupSigPreviews(); custSigPad.load(currentNote.signature); renderNoteItems();
+  renderSupSigPreviews(); renderCustSigPreview(); renderNoteItems();
 }
 
 function syncEditorToNote() {
@@ -429,13 +459,58 @@ function syncEditorToNote() {
   currentNote.spz = dlSpz.value.trim(); currentNote.expedoval = dlExpedoval.value.trim();
   currentNote.prevzal = dlPrevzal.value.trim(); currentNote.handoverDate = dlHandoverDate.value;
   currentNote.note = dlNote.value.trim(); currentNote.includeSupplierSig = dlIncludeSupSig.checked;
-  currentNote.signature = custSigPad.exportPng();
 }
 
 function renderSupSigPreviews() {
   const s = db.settings.supplierSignature || "";
   const h = s ? `<img src="${s}" alt="Můj podpis"/>` : `<span style="color:#64748b;">Podpis zatím není uložen</span>`;
   editorSupSigBox.innerHTML = h; settingsSupSigBox.innerHTML = h;
+}
+
+function renderCustSigPreview() {
+  const s = (currentNote && currentNote.signature) ? currentNote.signature : "";
+  editorCustSigBox.innerHTML = s
+    ? `<img src="${s}" alt="Podpis odběratele"/>`
+    : `<span style="font-size:13px;color:#64748b;text-align:center;">Zákazník se zatím nepodepsal<br/><strong>Klepněte pro otevření velkého podpisu</strong></span>`;
+}
+
+function renderLogoPreview() {
+  const l = db.settings.companyLogo || "";
+  settingsLogoBox.innerHTML = l
+    ? `<img src="${l}" alt="Logo firmy" style="max-height:46px;max-width:160px;object-fit:contain;"/>`
+    : `<span style="color:#64748b;">Logo zatím není nastaveno</span>`;
+}
+
+function onLogoFileSelected(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 420, maxH = 160;
+      const scale = Math.min(1, maxW / img.width, maxH / img.height);
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img, 0, 0, w, h);
+      db.settings.companyLogo = c.toDataURL("image/png");
+      persist();
+      renderLogoPreview();
+      alert("Logo firmy bylo uloženo.");
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+  input.value = "";
+}
+
+function removeCompanyLogo() {
+  if (!db.settings.companyLogo) return;
+  db.settings.companyLogo = "";
+  persist();
+  renderLogoPreview();
 }
 
 function renderNoteItems() {
@@ -473,33 +548,69 @@ const changeQtyDirect = (i,v) => { const n = Number(String(v).replace(",","."));
 const changeItemPrice = (i,v) => { const s = String(v).trim(); currentNote.items[i].price = s===""?"":Math.max(0,Number(s)||0); renderNoteItems(); };
 const removeNoteItem = i => { currentNote.items.splice(i,1); renderNoteItems(); };
 
-function createSigPad(el) {
+function createSigPad(el, strokeW) {
   const ctx = el.getContext("2d"); let draw=false, has=false;
   function resize() {
     const r = el.getBoundingClientRect(), dpr = Math.max(window.devicePixelRatio||1,1);
+    const h = el.clientHeight || r.height || 180;
     if (!r.width) return;
     const old = has ? el.toDataURL() : null;
-    el.width = r.width*dpr; el.height = 140*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
-    ctx.lineWidth=2.4; ctx.lineCap="round"; ctx.lineJoin="round"; ctx.strokeStyle="#000";
+    el.width = r.width*dpr; el.height = h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.lineWidth=strokeW||2.6; ctx.lineCap="round"; ctx.lineJoin="round"; ctx.strokeStyle="#000";
     if (old) load(old);
   }
   function clear() { ctx.clearRect(0,0,el.width,el.height); has=false; }
   function load(url) {
     clear(); if(!url) return;
     const img = new Image();
-    img.onload = () => { const r=el.getBoundingClientRect(); ctx.drawImage(img,0,0,r.width||300,140); has=true; };
+    img.onload = () => {
+      const r=el.getBoundingClientRect();
+      const cw = r.width || 300, ch = el.clientHeight || r.height || 180;
+      const sc = Math.min(cw / img.width, ch / img.height);
+      const dw = img.width * sc, dh = img.height * sc;
+      ctx.drawImage(img, (cw - dw)/2, (ch - dh)/2, dw, dh);
+      has=true;
+    };
     img.src = url;
   }
   const exportPng = () => has ? el.toDataURL("image/png") : "";
   const pos = e => { const r=el.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; };
-  el.addEventListener("pointerdown", e => { draw=true; has=true; const p=pos(e); ctx.beginPath(); ctx.moveTo(p.x,p.y); });
-  el.addEventListener("pointermove", e => { if(!draw) return; const p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); });
-  window.addEventListener("pointerup", () => { draw=false; });
+  el.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    try { el.setPointerCapture(e.pointerId); } catch(_){}
+    draw=true; has=true; const p=pos(e); ctx.beginPath(); ctx.moveTo(p.x,p.y);
+  });
+  el.addEventListener("pointermove", e => {
+    if(!draw) return;
+    e.preventDefault();
+    const p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke();
+  });
+  const stop = () => { draw=false; };
+  el.addEventListener("pointerup", stop);
+  el.addEventListener("pointercancel", stop);
+  window.addEventListener("pointerup", stop);
   return {resize, clear, load, exportPng};
 }
-const custSigPad = createSigPad(sigCanvas);
-const supSigPad = createSigPad(supSigCanvas);
-const clearSignature = () => custSigPad.clear();
+
+const custSigPad = createSigPad(custSigCanvas, 3.0);
+const supSigPad = createSigPad(supSigCanvas, 2.6);
+
+function openCustSigModal() {
+  openModal("modalCustSig");
+  setTimeout(()=>{ custSigPad.resize(); custSigPad.load(currentNote.signature||""); }, 40);
+}
+function clearCustModalSignature() { custSigPad.clear(); }
+function saveCustSignature() {
+  currentNote.signature = custSigPad.exportPng();
+  renderCustSigPreview();
+  closeModal("modalCustSig");
+}
+function clearSignature() {
+  currentNote.signature = "";
+  custSigPad.clear();
+  renderCustSigPreview();
+}
+
 function openSupSigModal() { openModal("modalSupSig"); setTimeout(()=>{ supSigPad.resize(); supSigPad.load(db.settings.supplierSignature||""); },40); }
 const clearSupSignature = () => supSigPad.clear();
 function saveSupSignature() { db.settings.supplierSignature=supSigPad.exportPng(); persist(); renderSupSigPreviews(); closeModal("modalSupSig"); alert("Váš podpis byl uložen."); }
@@ -676,6 +787,7 @@ function renderSettings() {
   setShowDic.checked=!!s.showDic; setCompanyContact.value=s.companyContact||"";
   setDefaultExpedoval.value=s.defaultExpedoval||""; setNextSeq.value=s.nextSeq||1;
   renderSupSigPreviews();
+  renderLogoPreview();
 }
 function saveSettings() {
   db.settings = {...db.settings, companyName:setCompanyName.value.trim(), companyAddress:setCompanyAddress.value.trim(),
@@ -684,15 +796,67 @@ function saveSettings() {
     nextSeq:Math.max(1,Number(setNextSeq.value)||1)};
   persist(); alert("Nastavení firmy uloženo.");
 }
-function exportBackup() {
-  const j = JSON.stringify(db,null,2);
-  if (window.AndroidApp && AndroidApp.shareText) AndroidApp.shareText("Záloha Dodací listy SAFEGUARD", j);
-  else prompt("Zkopírujte zálohu:", j);
+
+function saveBackupFile() {
+  const j = JSON.stringify(db, null, 2);
+  if (window.AndroidApp && AndroidApp.saveBackupToFile) {
+    AndroidApp.saveBackupToFile(j);
+  } else {
+    const blob = new Blob([j], {type:"application/json"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `zaloha_dodaci_listy_${todayISO()}.json`;
+    a.click();
+  }
 }
-function importBackup() {
-  const raw = importJsonText.value.trim(); if(!raw){ alert("Vložte text zálohy."); return; }
-  try { const p=JSON.parse(raw); if(!p.materials||!p.settings) throw 0; db=p; persist(); renderSettings(); renderMaterials(); renderHistory(); alert("Záloha obnovena."); }
-  catch(_){ alert("Neplatný formát JSON."); }
+
+function shareBackupFile() {
+  const j = JSON.stringify(db, null, 2);
+  if (window.AndroidApp && AndroidApp.shareBackupFile) {
+    AndroidApp.shareBackupFile(j);
+  } else if (window.AndroidApp && AndroidApp.shareText) {
+    AndroidApp.shareText("Záloha Dodací listy SAFEGUARD", j);
+  } else {
+    saveBackupFile();
+  }
+}
+
+function triggerImportBackupFile() {
+  if (window.AndroidApp && AndroidApp.importBackupFromFile) {
+    AndroidApp.importBackupFromFile();
+  } else {
+    document.getElementById("backupFileInput").click();
+  }
+}
+
+function onWebBackupFileSelected(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = e => applyImportedBackupText(e.target.result);
+  r.readAsText(f);
+  input.value = "";
+}
+
+window.onBackupFileLoaded = function(raw) {
+  applyImportedBackupText(raw);
+};
+
+function applyImportedBackupText(raw) {
+  if (!raw || !String(raw).trim()) { alert("Soubor je prázdný."); return; }
+  try {
+    const p = JSON.parse(raw);
+    if (!p.materials || !p.settings) throw 0;
+    db = {...defaultData(), ...p, settings:{...defaultData().settings, ...(p.settings||{})}};
+    persist();
+    renderSettings();
+    renderMaterials();
+    renderHistory();
+    newDeliveryNote();
+    alert("Záloha byla úspěšně obnovena ze souboru.");
+  } catch(_) {
+    alert("Vybraný soubor není platná záloha aplikace.");
+  }
 }
 
 function openPreview() {
@@ -725,10 +889,11 @@ function openPreview() {
   const supSig = (n.includeSupplierSig!==false && s.supplierSignature) ? s.supplierSignature : "";
   const pcoVal = n.pco || n.orderNum || "";
   const noteText = n.note || (anyPriced ? `Dohodnutá cena bez DPH celkem: ${fmtKc(baseTotal)}` : "");
+  const logoHtml = s.companyLogo ? `<img class="dl-logo-img" src="${s.companyLogo}" alt="Logo"/>` : "";
 
   printArea.innerHTML = `
     <div class="dl-top">
-      <div><span class="dl-title">DODACÍ LIST</span></div>
+      <div class="dl-top-left">${logoHtml}<span class="dl-title">DODACÍ LIST</span></div>
       <div class="dl-num-wrap"><span>číslo:</span><div class="dl-num-box">${esc(n.number)}</div></div>
     </div>
     <div class="dl-parties">
@@ -809,7 +974,6 @@ function switchTab(tab,btn) {
   if(tab==="materials") renderMaterials();
   if(tab==="history") renderHistory();
   if(tab==="settings") renderSettings();
-  if(tab==="editor") setTimeout(()=>custSigPad.resize(),50);
 }
 const openModal = id => document.getElementById(id).classList.add("open");
 const closeModal = id => document.getElementById(id).classList.remove("open");
@@ -822,8 +986,6 @@ window.handleAndroidBack = () => {
 };
 
 loadDatabase(); newDeliveryNote();
-setTimeout(()=>custSigPad.resize(),100);
-window.addEventListener("resize",()=>custSigPad.resize());
 </script>
 </body>
 </html>
