@@ -1,6 +1,7 @@
 package cz.safeguard.dodacilist
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -12,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.net.Uri
 import android.os.Bundle
 import android.print.PrintAttributes
 import android.print.PrintManager
@@ -20,11 +22,13 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.Base64
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import org.json.JSONArray
@@ -34,6 +38,8 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -43,6 +49,64 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private val dataFileName = "safeguard_dl_data.json"
+
+    private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingBackupJson: String? = null
+
+    private val fileChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val callback = filePathCallback
+        filePathCallback = null
+        if (callback == null) return@registerForActivityResult
+
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            val data = result.data
+            val uris = when {
+                data?.clipData != null -> Array(data.clipData!!.itemCount) { i ->
+                    data.clipData!!.getItemAt(i).uri
+                }
+                data?.data != null -> arrayOf(data.data!!)
+                else -> null
+            }
+            callback.onReceiveValue(uris)
+        } else {
+            callback.onReceiveValue(null)
+        }
+    }
+
+    private val saveBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val json = pendingBackupJson
+        pendingBackupJson = null
+        if (uri == null || json == null) return@registerForActivityResult
+        try {
+            contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(json.toByteArray(Charsets.UTF_8))
+            }
+            Toast.makeText(this, "Záloha byla uložena do souboru.", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Nepodařilo se uložit zálohu: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private val openBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            val text = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                it.readText()
+            } ?: ""
+            webView.evaluateJavascript(
+                "window.onBackupFileLoaded && window.onBackupFileLoaded(${JSONObject.quote(text)})",
+                null
+            )
+        } catch (e: Exception) {
+            Toast.makeText(this, "Nepodařilo se načíst soubor: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,7 +118,28 @@ class MainActivity : AppCompatActivity() {
             settings.allowFileAccess = true
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    webView: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>?,
+                    fileChooserParams: FileChooserParams?
+                ): Boolean {
+                    this@MainActivity.filePathCallback?.onReceiveValue(null)
+                    this@MainActivity.filePathCallback = filePathCallback
+                    return try {
+                        val intent = fileChooserParams?.createIntent()
+                            ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "image/*"
+                            }
+                        fileChooserLauncher.launch(intent)
+                        true
+                    } catch (_: Exception) {
+                        this@MainActivity.filePathCallback = null
+                        false
+                    }
+                }
+            }
             webViewClient = WebViewClient()
             addJavascriptInterface(AndroidBridge(), "AndroidApp")
         }
@@ -116,6 +201,59 @@ class MainActivity : AppCompatActivity() {
                     putExtra(Intent.EXTRA_TEXT, text)
                 }
                 startActivity(Intent.createChooser(intent, title))
+            }
+        }
+
+        @JavascriptInterface
+        fun saveBackupToFile(json: String) {
+            runOnUiThread {
+                val stamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                pendingBackupJson = json
+                saveBackupLauncher.launch("zaloha_dodaci_listy_$stamp.json")
+            }
+        }
+
+        @JavascriptInterface
+        fun shareBackupFile(json: String) {
+            Thread {
+                try {
+                    val stamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                    val fileName = "zaloha_dodaci_listy_$stamp.json"
+                    val backupDir = File(cacheDir, "backups").apply { mkdirs() }
+                    backupDir.listFiles()?.forEach { if (it.isFile) it.delete() }
+                    val backupFile = File(backupDir, fileName)
+                    backupFile.writeText(json, Charsets.UTF_8)
+
+                    val uri = FileProvider.getUriForFile(
+                        this@MainActivity,
+                        "${packageName}.fileprovider",
+                        backupFile
+                    )
+
+                    runOnUiThread {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/json"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_SUBJECT, "Záloha Dodací listy SAFEGUARD ($stamp)")
+                            clipData = ClipData.newRawUri(fileName, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        val chooser = Intent.createChooser(intent, "Sdílet zálohu (.json)")
+                        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        startActivity(chooser)
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        Toast.makeText(this@MainActivity, "Chyba při sdílení zálohy: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun importBackupFromFile() {
+            runOnUiThread {
+                openBackupLauncher.launch(arrayOf("*/*"))
             }
         }
 
@@ -252,22 +390,38 @@ class MainActivity : AppCompatActivity() {
             val tpBold = { sz: Float -> TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = sz; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) } }
             val tpItalic = { sz: Float -> TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = sz; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC) } }
 
-            // 1. Horni hlavicka
+            // 1. Horni hlavicka + volitelne logo
+            val logoBmp = decodeDataUrlBitmap(settings.optString("companyLogo", ""))
+            val hasLogo = logoBmp != null && logoBmp.width > 0 && logoBmp.height > 0
+            var titleX = left
+            if (hasLogo && logoBmp != null) {
+                val maxLogoW = 95f
+                val maxLogoH = 26f
+                val sc = min(maxLogoW / logoBmp.width.toFloat(), maxLogoH / logoBmp.height.toFloat())
+                val lw = logoBmp.width * sc
+                val lh = logoBmp.height * sc
+                val ly = y + (26f - lh) / 2f
+                canvas.drawBitmap(logoBmp, null, RectF(left, ly, left + lw, ly + lh), blackPaint)
+                logoBmp.recycle()
+                titleX = left + lw + 10f
+            }
+
             val dlNumber = note.optString("number", "")
-            canvas.drawText("DODACÍ LIST", left, y + 18f, tpBold(19f))
+            canvas.drawText("DODACÍ LIST", titleX, y + 19f, tpBold(if (hasLogo) 17.5f else 19f))
 
             val numBoxW = 140f
             val numBoxH = 22f
             val numBoxX = right - numBoxW
-            canvas.drawRect(numBoxX, y, right, y + numBoxH, fillGrayNum)
-            canvas.drawRect(numBoxX, y, right, y + numBoxH, strokeThick)
+            val numBoxY = y + 2f
+            canvas.drawRect(numBoxX, numBoxY, right, numBoxY + numBoxH, fillGrayNum)
+            canvas.drawRect(numBoxX, numBoxY, right, numBoxY + numBoxH, strokeThick)
 
             val pNumLabel = tpItalic(9.5f).apply { textAlign = Paint.Align.RIGHT }
-            canvas.drawText("číslo:", numBoxX - 7f, y + 15f, pNumLabel)
+            canvas.drawText("číslo:", numBoxX - 7f, numBoxY + 15f, pNumLabel)
 
             val pNumVal = tpBold(11f).apply { textAlign = Paint.Align.CENTER }
-            canvas.drawText(dlNumber, numBoxX + numBoxW / 2f, y + 15.5f, pNumVal)
-            y += 28f
+            canvas.drawText(dlNumber, numBoxX + numBoxW / 2f, numBoxY + 15.5f, pNumVal)
+            y += 30f
 
             // 2. Dodavatel a Odberatel
             val halfW = contentW / 2f
@@ -452,7 +606,6 @@ class MainActivity : AppCompatActivity() {
                 y = 28f
             }
 
-            // Vnejsi obrys spodni casti
             canvas.drawRect(left, y, right, y + bottomH, fillWhite)
             canvas.drawLine(left, y, right, y, strokeThick)
             canvas.drawLine(left, y + bottomH, right, y + bottomH, strokeThick)
@@ -460,7 +613,6 @@ class MainActivity : AppCompatActivity() {
             canvas.drawLine(right, y, right, y + bottomH, strokeThick)
             canvas.drawLine(splitX, y, splitX, y + bottomH, strokeThick)
 
-            // Leva cast - mini tabulka DPH
             val vatCols = floatArrayOf(left, left + leftColW * 0.24f, left + leftColW * 0.66f, splitX)
             canvas.drawRect(left, y, splitX, y + 15f, fillGrayHeader)
             canvas.drawLine(left, y + 15f, splitX, y + 15f, strokeThin)
@@ -475,12 +627,10 @@ class MainActivity : AppCompatActivity() {
             canvas.drawText("Celkem Kč bez DPH", (vatCols[1] + vatCols[2]) / 2f, y + 10.5f, vatHdrP)
             canvas.drawText("DPH Kč", (vatCols[2] + vatCols[3]) / 2f, y + 10.5f, vatHdrP)
 
-            // Poznamka
             val noteY = y + vatH
             drawLayout(canvas, noteLay, left + 6f, noteY + 5f)
             canvas.drawLine(left, noteY + noteBoxH, splitX, noteY + noteBoxH, strokeThin)
 
-            // Predani (SPZ, Prevzal, Expedoval, Datum predani)
             val handY = noteY + noteBoxH
             val handHalf = leftColW / 2f
             val spz = note.optString("spz", "")
@@ -493,16 +643,13 @@ class MainActivity : AppCompatActivity() {
             drawLabelValue(canvas, "Expedoval: ", expedoval, left + 6f, handY + 26f, tpRegular(8.5f), tpBold(8.5f))
             drawLabelValue(canvas, "Datum předání: ", handDate, left + handHalf + 4f, handY + 26f, tpRegular(8.5f), tpBold(8.5f))
 
-            // Prava cast - K uhrade
             val totSplitX = splitX + rightColW * 0.46f
             canvas.drawRect(splitX, y, totSplitX, y + totalRowH, fillGrayHeader)
             canvas.drawLine(totSplitX, y, totSplitX, y + totalRowH, strokeThin)
             canvas.drawLine(splitX, y + totalRowH, right, y + totalRowH, strokeThick)
             canvas.drawText("K úhradě", splitX + 6f, y + 17.5f, tpBold(9.5f))
 
-            // Prava cast - Podpisy
             val sigY = y + totalRowH
-            val sigH = bottomH - totalRowH
             val sigHalf = rightColW / 2f
             val sigMidX = splitX + sigHalf
             canvas.drawLine(sigMidX, sigY, sigMidX, y + bottomH, strokeThin)
