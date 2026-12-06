@@ -8,7 +8,6 @@
   :root {
     --orange: #eeb462;
     --peach: #fae2c4;
-    --peach-alt: #fdf1e0;
     --dark: #1e293b;
     --muted: #64748b;
     --bg: #f1f5f9;
@@ -29,7 +28,6 @@
     padding-bottom: 78px;
   }
 
-  /* Top App Bar */
   .topbar {
     position: sticky;
     top: 0;
@@ -53,7 +51,6 @@
     border-radius: 6px;
   }
 
-  /* Views */
   .view { display: none; padding: 12px; max-width: 900px; margin: 0 auto; }
   .view.active { display: block; }
 
@@ -127,7 +124,6 @@
   .btn-sm { padding: 7px 10px; font-size: 12px; }
   .btn-block { width: 100%; }
 
-  /* Items list in editor */
   .item-row {
     background: #fffaf2;
     border: 1px solid #f3d5a8;
@@ -140,7 +136,7 @@
     justify-content: space-between;
     align-items: flex-start;
     gap: 8px;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
   .item-name { font-weight: 700; font-size: 14px; }
   .item-controls {
@@ -162,32 +158,51 @@
   .qty-box button {
     border: none;
     background: #f1f5f9;
-    padding: 6px 12px;
+    padding: 7px 12px;
     font-size: 16px;
     font-weight: 700;
     cursor: pointer;
   }
-  .qty-box span {
-    padding: 0 10px;
-    font-weight: 700;
-    min-width: 34px;
+  .qty-input {
+    width: 56px;
+    border: none;
+    margin: 0;
+    padding: 6px 4px;
     text-align: center;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .qty-unit {
+    padding-right: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .price-opt-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .price-opt-input {
+    width: 112px;
+    margin: 0;
+    padding: 6px 8px;
+    font-size: 13px;
   }
 
   .total-bar {
     background: var(--peach);
     border: 2px solid #000;
     border-radius: 10px;
-    padding: 12px 14px;
+    padding: 11px 14px;
     display: flex;
     justify-content: space-between;
     align-items: center;
     font-weight: 800;
-    font-size: 17px;
+    font-size: 15px;
     margin-top: 8px;
   }
 
-  /* Signature Pad */
   .sig-wrap {
     border: 1px dashed #64748b;
     border-radius: 8px;
@@ -202,7 +217,6 @@
     touch-action: none;
   }
 
-  /* Material / History list items */
   .list-card {
     background: #fff;
     border: 1px solid #e2e8f0;
@@ -219,7 +233,6 @@
   .list-card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .list-card-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
-  /* Bottom Navigation */
   .bottom-nav {
     position: fixed;
     bottom: 0; left: 0; right: 0;
@@ -249,7 +262,6 @@
   }
   .nav-ico { font-size: 19px; line-height: 1; }
 
-  /* Modals */
   .modal-backdrop {
     display: none;
     position: fixed;
@@ -277,7 +289,6 @@
   }
   .modal-header h2 { margin: 0; font-size: 17px; }
 
-  /* Fullscreen Print Preview Overlay */
   #previewOverlay {
     display: none;
     position: fixed;
@@ -305,7 +316,7 @@
     align-items: flex-start;
   }
 
-  /* EXACT OPTYS-STYLE DODACI LIST SHEET */
+  /* OPTYS-STYLE DODACI LIST */
   .dl-sheet {
     width: 210mm;
     min-height: 280mm;
@@ -444,6 +455,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     border-bottom: 2px solid #000;
+    min-height: 36px;
   }
   .dl-total-lbl {
     background: #eeb462;
@@ -509,7 +521,7 @@
 <header class="topbar">
   <div>
     <h1>SAFEGUARD SERVICE, a.s.</h1>
-    <small>IČO: 25241303 • Dodací listy</small>
+    <small>IČO: 25241303 • Soupis materiálu</small>
   </div>
   <span class="badge-nodph">BEZ DPH</span>
 </header>
@@ -532,7 +544,7 @@
       </div>
     </div>
     <div>
-      <label>Číslo objednávky (volitelné)</label>
+      <label>Číslo objednávky / zakázky (volitelné)</label>
       <input id="dlOrderNum" type="text" placeholder="např. OBJ-125" />
     </div>
   </div>
@@ -542,7 +554,7 @@
       <span>Odběratel</span>
       <button class="btn btn-outline btn-sm" onclick="openCustomerPicker()">Vybrat uloženého</button>
     </div>
-    <label>IČO odběratele (pro automatické načtení z ARES)</label>
+    <label>IČO odběratele (pro načtení z ARES)</label>
     <div class="row-ico">
       <input id="custIco" type="text" inputmode="numeric" placeholder="např. 25241303" />
       <button class="btn btn-orange" type="button" onclick="fetchAres()">ARES</button>
@@ -564,7 +576,7 @@
 
   <div class="card">
     <div class="card-title">
-      <span>Položky dodávky (bez DPH)</span>
+      <span>Položky dodávky</span>
     </div>
     <div class="row-2" style="margin-bottom:10px;">
       <button class="btn btn-orange" type="button" onclick="openMaterialPicker()">+ Ze seznamu materiálu</button>
@@ -573,9 +585,9 @@
 
     <div id="dlItemsContainer"></div>
 
-    <div class="total-bar">
-      <span>Celkem bez DPH:</span>
-      <span id="dlTotalText">0,00 Kč</span>
+    <div id="dlSummaryBar" class="total-bar">
+      <span id="dlSummaryLabel">Počet položek: 0</span>
+      <span id="dlTotalText"></span>
     </div>
   </div>
 
@@ -593,16 +605,16 @@
     </div>
     <div class="row-2">
       <div>
-        <label>Expedoval (vydal)</label>
-        <input id="dlExpedoval" type="text" placeholder="Jméno technika" />
+        <label>Expedoval (technik)</label>
+        <input id="dlExpedoval" type="text" placeholder="Vaše jméno" />
       </div>
       <div>
         <label>Převzal</label>
         <input id="dlPrevzal" type="text" placeholder="Jméno přebírajícího" />
       </div>
     </div>
-    <label>Poznámka na dodací list</label>
-    <input id="dlNote" type="text" value="Všechny ceny jsou uvedeny bez DPH." />
+    <label>Poznámka na dodací list (volitelné)</label>
+    <input id="dlNote" type="text" placeholder="např. Doplňující popis k montáži..." />
 
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
       <label style="margin:0;">Podpis převzetí (prstem na displej)</label>
@@ -737,12 +749,12 @@
         </select>
       </div>
       <div>
-        <label>Cena za jedn. bez DPH (Kč)</label>
-        <input id="matFormPrice" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
+        <label>Kód (volitelné)</label>
+        <input id="matFormCode" type="text" placeholder="např. MAT-01" />
       </div>
     </div>
-    <label>Kód / poznámka (volitelné)</label>
-    <input id="matFormCode" type="text" placeholder="např. MAT-01" />
+    <label>Cena bez DPH (nechte prázdné, pokud počítá šéf)</label>
+    <input id="matFormPrice" type="number" step="0.01" inputmode="decimal" placeholder="nevyplňovat" />
     <button class="btn btn-success btn-block" onclick="submitMaterialForm()">Uložit do seznamu materiálu</button>
   </div>
 </div>
@@ -773,8 +785,8 @@
         </select>
       </div>
     </div>
-    <label>Cena za jednotku bez DPH (Kč)</label>
-    <input id="customPrice" type="number" step="0.01" inputmode="decimal" value="0" />
+    <label>Cena za jednotku bez DPH (volitelné – nechte prázdné)</label>
+    <input id="customPrice" type="number" step="0.01" inputmode="decimal" placeholder="jen při domluvě na místě" />
     <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;cursor:pointer;">
       <input id="customSaveToCatalog" type="checkbox" checked style="width:auto;margin:0;" />
       <span>Uložit tuto položku také do seznamu materiálu</span>
@@ -807,7 +819,7 @@
 </div>
 
 <script>
-const STORAGE_KEY = "safeguard_dl_app_v1";
+const STORAGE_KEY = "safeguard_dl_app_v2";
 
 function defaultData() {
   return {
@@ -822,15 +834,15 @@ function defaultData() {
       nextSeq: 1
     },
     materials: [
-      { id: "m1", name: "Kabel SYKFY 4x2x0,5", unit: "m", price: 14, code: "KAB-01" },
-      { id: "m2", name: "Kabel UTP Cat5e PVC", unit: "m", price: 12, code: "KAB-02" },
-      { id: "m3", name: "Detektor pohybu PIR EZS", unit: "ks", price: 890, code: "EZS-01" },
-      { id: "m4", name: "Magnetický kontakt dveřní", unit: "ks", price: 190, code: "EZS-02" },
-      { id: "m5", name: "Akumulátor záložní 12V 7Ah", unit: "ks", price: 480, code: "AKU-01" },
-      { id: "m6", name: "IP kamera venkovní 4MPx", unit: "ks", price: 2450, code: "CCTV-01" },
-      { id: "m7", name: "Drobný instalační a spojovací materiál", unit: "kpl", price: 250, code: "MAT-01" },
-      { id: "m8", name: "Montážní a servisní práce technika", unit: "hod", price: 650, code: "PRA-01" },
-      { id: "m9", name: "Dopravné", unit: "km", price: 15, code: "DOP-01" }
+      { id: "m1", name: "Kabel SYKFY 4x2x0,5", unit: "m", price: "", code: "KAB-01" },
+      { id: "m2", name: "Kabel UTP Cat5e PVC", unit: "m", price: "", code: "KAB-02" },
+      { id: "m3", name: "Detektor pohybu PIR EZS", unit: "ks", price: "", code: "EZS-01" },
+      { id: "m4", name: "Magnetický kontakt dveřní", unit: "ks", price: "", code: "EZS-02" },
+      { id: "m5", name: "Akumulátor záložní 12V 7Ah", unit: "ks", price: "", code: "AKU-01" },
+      { id: "m6", name: "IP kamera venkovní 4MPx", unit: "ks", price: "", code: "CCTV-01" },
+      { id: "m7", name: "Drobný instalační a spojovací materiál", unit: "kpl", price: "", code: "MAT-01" },
+      { id: "m8", name: "Montážní a servisní práce technika", unit: "hod", price: "", code: "PRA-01" },
+      { id: "m9", name: "Dopravné", unit: "km", price: "", code: "DOP-01" }
     ],
     customers: [],
     notes: []
@@ -841,8 +853,7 @@ let db = defaultData();
 let currentNote = null;
 
 function todayISO() {
-  const d = new Date();
-  return d.toISOString().slice(0, 10);
+  return new Date().toISOString().slice(0, 10);
 }
 
 function formatDateCz(iso) {
@@ -850,6 +861,10 @@ function formatDateCz(iso) {
   const p = iso.split("-");
   if (p.length !== 3) return iso;
   return `${Number(p[2])}.${Number(p[1])}.${p[0]}`;
+}
+
+function hasPrice(val) {
+  return val !== "" && val !== null && val !== undefined && !isNaN(Number(val));
 }
 
 function fmtKc(num) {
@@ -917,7 +932,7 @@ function newDeliveryNote() {
     expedoval: db.settings.defaultExpedoval || "",
     prevzal: "",
     handoverDate: todayISO(),
-    note: "Všechny ceny jsou uvedeny bez DPH.",
+    note: "",
     signature: ""
   };
   fillEditorFromNote();
@@ -960,16 +975,27 @@ function syncEditorToNote() {
 
 function renderNoteItems() {
   const cont = document.getElementById("dlItemsContainer");
+  const sumLbl = document.getElementById("dlSummaryLabel");
+  const sumText = document.getElementById("dlTotalText");
+
   if (!currentNote.items.length) {
     cont.innerHTML = `<div style="text-align:center;padding:14px;color:#64748b;font-size:13px;">Zatím žádné položky. Přidejte materiál výše.</div>`;
-    document.getElementById("dlTotalText").textContent = fmtKc(0);
+    sumLbl.textContent = "Počet položek: 0";
+    sumText.textContent = "";
     return;
   }
 
   let total = 0;
+  let anyPriced = false;
+
   cont.innerHTML = currentNote.items.map((it, idx) => {
-    const lineTotal = (Number(it.qty) || 0) * (Number(it.price) || 0);
-    total += lineTotal;
+    const priced = hasPrice(it.price);
+    const lineTotal = priced ? (Number(it.qty) || 0) * Number(it.price) : 0;
+    if (priced) {
+      total += lineTotal;
+      anyPriced = true;
+    }
+
     return `
       <div class="item-row">
         <div class="item-top">
@@ -979,21 +1005,26 @@ function renderNoteItems() {
         <div class="item-controls">
           <div class="qty-box">
             <button type="button" onclick="changeQty(${idx}, -1)">−</button>
-            <span>${fmtNum(it.qty)} ${esc(it.unit)}</span>
+            <input class="qty-input" type="number" step="any" min="0" value="${it.qty}"
+              onchange="changeQtyDirect(${idx}, this.value)" />
+            <span class="qty-unit">${esc(it.unit)}</span>
             <button type="button" onclick="changeQty(${idx}, 1)">+</button>
           </div>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <input type="number" step="0.01" value="${it.price}" style="width:88px;margin:0;padding:5px 7px;font-size:13px;"
+          <div class="price-opt-wrap">
+            <input class="price-opt-input" type="number" step="0.01" min="0" inputmode="decimal"
+              placeholder="Cena/j. (volit.)"
+              value="${priced ? it.price : ""}"
               onchange="changeItemPrice(${idx}, this.value)" />
-            <span>Kč/${esc(it.unit)}</span>
+            <span>Kč</span>
           </div>
-          <div style="font-weight:800;">${fmtKc(lineTotal)}</div>
+          <div style="font-weight:800;">${priced ? fmtKc(lineTotal) : ""}</div>
         </div>
       </div>
     `;
   }).join("");
 
-  document.getElementById("dlTotalText").textContent = fmtKc(total);
+  sumLbl.textContent = `Počet položek: ${currentNote.items.length}`;
+  sumText.textContent = anyPriced ? `Celkem: ${fmtKc(total)}` : "Ceny nevyplněny";
 }
 
 function changeQty(idx, delta) {
@@ -1003,8 +1034,17 @@ function changeQty(idx, delta) {
   renderNoteItems();
 }
 
+function changeQtyDirect(idx, val) {
+  const n = Number(String(val).replace(",", "."));
+  if (!isNaN(n) && n >= 0) {
+    currentNote.items[idx].qty = Math.round(n * 100) / 100;
+  }
+  renderNoteItems();
+}
+
 function changeItemPrice(idx, val) {
-  currentNote.items[idx].price = Math.max(0, Number(val) || 0);
+  const trimmed = String(val).trim();
+  currentNote.items[idx].price = trimmed === "" ? "" : Math.max(0, Number(trimmed) || 0);
   renderNoteItems();
 }
 
@@ -1162,18 +1202,21 @@ function renderMaterials() {
     cont.innerHTML = `<p style="color:#64748b;font-size:14px;">Žádný materiál nenalezen.</p>`;
     return;
   }
-  cont.innerHTML = list.map(m => `
-    <div class="list-card">
-      <div class="list-card-main">
-        <div class="list-card-title">${esc(m.name)}</div>
-        <div class="list-card-sub">${fmtKc(m.price)} / ${esc(m.unit)} ${m.code ? "• " + esc(m.code) : ""}</div>
+  cont.innerHTML = list.map(m => {
+    const priceTxt = hasPrice(m.price) ? ` • ${fmtKc(m.price)}` : "";
+    return `
+      <div class="list-card">
+        <div class="list-card-main">
+          <div class="list-card-title">${esc(m.name)}</div>
+          <div class="list-card-sub">Jednotka: ${esc(m.unit)}${priceTxt} ${m.code ? "• " + esc(m.code) : ""}</div>
+        </div>
+        <div class="list-card-actions">
+          <button class="btn btn-outline btn-sm" data-id="${esc(m.id)}" onclick="openMaterialForm(this.dataset.id)">Upravit</button>
+          <button class="btn btn-danger btn-sm" data-id="${esc(m.id)}" onclick="deleteMaterial(this.dataset.id)">✕</button>
+        </div>
       </div>
-      <div class="list-card-actions">
-        <button class="btn btn-outline btn-sm" data-id="${esc(m.id)}" onclick="openMaterialForm(this.dataset.id)">Upravit</button>
-        <button class="btn btn-danger btn-sm" data-id="${esc(m.id)}" onclick="deleteMaterial(this.dataset.id)">✕</button>
-      </div>
-    </div>
-  `).join("");
+    `;
+  }).join("");
 }
 
 function openMaterialForm(id) {
@@ -1182,7 +1225,7 @@ function openMaterialForm(id) {
   document.getElementById("matFormId").value = m ? m.id : "";
   document.getElementById("matFormName").value = m ? m.name : "";
   document.getElementById("matFormUnit").value = m ? m.unit : "ks";
-  document.getElementById("matFormPrice").value = m ? m.price : "";
+  document.getElementById("matFormPrice").value = (m && hasPrice(m.price)) ? m.price : "";
   document.getElementById("matFormCode").value = m ? (m.code || "") : "";
   openModal("modalMatForm");
 }
@@ -1191,7 +1234,8 @@ function submitMaterialForm() {
   const id = document.getElementById("matFormId").value;
   const name = document.getElementById("matFormName").value.trim();
   const unit = document.getElementById("matFormUnit").value;
-  const price = Number(document.getElementById("matFormPrice").value) || 0;
+  const rawPrice = document.getElementById("matFormPrice").value.trim();
+  const price = rawPrice === "" ? "" : Math.max(0, Number(rawPrice) || 0);
   const code = document.getElementById("matFormCode").value.trim();
   if (!name) { alert("Zadejte název materiálu."); return; }
 
@@ -1225,21 +1269,29 @@ function renderPickerMaterials() {
     m.name.toLowerCase().includes(q) || (m.code || "").toLowerCase().includes(q)
   );
   const cont = document.getElementById("pickerList");
-  cont.innerHTML = list.map(m => `
-    <div class="list-card" style="cursor:pointer;" data-id="${esc(m.id)}" onclick="pickMaterial(this.dataset.id)">
-      <div class="list-card-main">
-        <div class="list-card-title">${esc(m.name)}</div>
-        <div class="list-card-sub">${fmtKc(m.price)} / ${esc(m.unit)}</div>
+  cont.innerHTML = list.map(m => {
+    const priceTxt = hasPrice(m.price) ? ` • ${fmtKc(m.price)}` : "";
+    return `
+      <div class="list-card" style="cursor:pointer;" data-id="${esc(m.id)}" onclick="pickMaterial(this.dataset.id)">
+        <div class="list-card-main">
+          <div class="list-card-title">${esc(m.name)}</div>
+          <div class="list-card-sub">Jednotka: ${esc(m.unit)}${priceTxt}</div>
+        </div>
+        <span class="btn btn-orange btn-sm">+ Přidat</span>
       </div>
-      <span class="btn btn-orange btn-sm">+ Přidat</span>
-    </div>
-  `).join("") || `<p style="color:#64748b;">Nic nenalezeno.</p>`;
+    `;
+  }).join("") || `<p style="color:#64748b;">Nic nenalezeno.</p>`;
 }
 
 function pickMaterial(id) {
   const m = db.materials.find(x => x.id === id);
   if (!m) return;
-  currentNote.items.push({ name: m.name, qty: 1, unit: m.unit, price: m.price });
+  currentNote.items.push({
+    name: m.name,
+    qty: 1,
+    unit: m.unit,
+    price: hasPrice(m.price) ? m.price : ""
+  });
   renderNoteItems();
   closeModal("modalPicker");
 }
@@ -1248,7 +1300,7 @@ function openCustomItemModal() {
   document.getElementById("customName").value = "";
   document.getElementById("customQty").value = "1";
   document.getElementById("customUnit").value = "ks";
-  document.getElementById("customPrice").value = "0";
+  document.getElementById("customPrice").value = "";
   document.getElementById("customSaveToCatalog").checked = true;
   openModal("modalCustomItem");
 }
@@ -1257,7 +1309,8 @@ function submitCustomItem() {
   const name = document.getElementById("customName").value.trim();
   const qty = Number(document.getElementById("customQty").value) || 1;
   const unit = document.getElementById("customUnit").value;
-  const price = Number(document.getElementById("customPrice").value) || 0;
+  const rawPrice = document.getElementById("customPrice").value.trim();
+  const price = rawPrice === "" ? "" : Math.max(0, Number(rawPrice) || 0);
   const saveCat = document.getElementById("customSaveToCatalog").checked;
 
   if (!name) { alert("Zadejte název položky."); return; }
@@ -1266,7 +1319,7 @@ function submitCustomItem() {
   if (saveCat) {
     const exists = db.materials.some(m => m.name.toLowerCase() === name.toLowerCase());
     if (!exists) {
-      db.materials.unshift({ id: "m_" + Date.now(), name, unit, price, code: "" });
+      db.materials.unshift({ id: "m_" + Date.now(), name, unit, price: "", code: "" });
     }
   }
   persist();
@@ -1301,12 +1354,15 @@ function renderHistory() {
     return;
   }
   cont.innerHTML = list.map(n => {
-    const sum = (n.items || []).reduce((a, b) => a + (Number(b.qty) || 0) * (Number(b.price) || 0), 0);
+    const items = n.items || [];
+    const pricedItems = items.filter(it => hasPrice(it.price));
+    const sum = pricedItems.reduce((a, b) => a + (Number(b.qty) || 0) * Number(b.price), 0);
+    const priceInfo = pricedItems.length ? ` • ${fmtKc(sum)} bez DPH` : "";
     return `
       <div class="list-card">
         <div class="list-card-main">
           <div class="list-card-title">${esc(n.number)} — ${esc(n.customer?.name || "Bez odběratele")}</div>
-          <div class="list-card-sub">${formatDateCz(n.date)} • ${fmtKc(sum)} bez DPH</div>
+          <div class="list-card-sub">${formatDateCz(n.date)} • ${items.length} položek${priceInfo}</div>
         </div>
         <div class="list-card-actions">
           <button class="btn btn-outline btn-sm" data-id="${esc(n.id)}" onclick="loadNoteFromHistory(this.dataset.id)">Otevřít</button>
@@ -1386,29 +1442,34 @@ function importBackup() {
   }
 }
 
-/* PREVIEW & PRINT (OPTYS DODACI LIST BEZ DPH) */
+/* PREVIEW & PRINT */
 function openPreview() {
   saveCurrentDeliveryNote(false);
   const s = db.settings;
   const n = currentNote;
 
   let total = 0;
+  let anyPriced = false;
   const rowsHtml = [];
   const totalRows = Math.max(12, n.items.length);
 
   for (let i = 0; i < totalRows; i++) {
     const it = n.items[i];
     if (it) {
-      const lineTotal = (Number(it.qty) || 0) * (Number(it.price) || 0);
-      total += lineTotal;
+      const priced = hasPrice(it.price);
+      const lineTotal = priced ? (Number(it.qty) || 0) * Number(it.price) : 0;
+      if (priced) {
+        total += lineTotal;
+        anyPriced = true;
+      }
       rowsHtml.push(`
         <tr>
           <td class="dl-c">${i + 1}</td>
           <td>${esc(it.name)}</td>
           <td class="dl-c">${fmtNum(it.qty)}</td>
           <td class="dl-c">${esc(it.unit)}</td>
-          <td class="dl-r">${fmtKc(it.price)}</td>
-          <td class="dl-r"><strong>${fmtKc(lineTotal)}</strong></td>
+          <td class="dl-r">${priced ? fmtKc(it.price) : ""}</td>
+          <td class="dl-r">${priced ? `<strong>${fmtKc(lineTotal)}</strong>` : ""}</td>
         </tr>
       `);
     } else {
@@ -1496,7 +1557,7 @@ function openPreview() {
         <div class="dl-bottom-right">
           <div class="dl-total-row">
             <div class="dl-total-lbl">Celkem bez DPH<br/>K úhradě</div>
-            <div class="dl-total-val">${fmtKc(total)}</div>
+            <div class="dl-total-val">${anyPriced ? fmtKc(total) : ""}</div>
           </div>
           <div class="dl-sig-box">
             <div>Razítko a podpis:</div>
@@ -1508,7 +1569,7 @@ function openPreview() {
 
     <div class="dl-footer-note">
       <span>Dodavatel: ${esc(s.companyName)}, IČ: ${esc(s.companyIco)}</span>
-      <span>Všechny položky bez DPH</span>
+      <span>Bez DPH</span>
     </div>
   `;
 
