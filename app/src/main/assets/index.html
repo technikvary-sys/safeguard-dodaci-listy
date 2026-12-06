@@ -202,10 +202,11 @@
     <div class="sig-wrap"><canvas id="sigCanvas" class="sig-canvas"></canvas></div>
   </div>
 
-  <div class="row-2" style="margin-bottom:18px;">
+  <div class="row-2" style="margin-bottom:10px;">
     <button class="btn btn-success" type="button" onclick="saveCurrentDeliveryNote(true)">Uložit list</button>
-    <button class="btn btn-primary" type="button" onclick="openPreview()">Náhled / PDF</button>
+    <button class="btn btn-primary" type="button" onclick="openPreview()">Náhled / Tisk</button>
   </div>
+  <button class="btn btn-orange btn-block" style="margin-bottom:18px;" type="button" onclick="shareCurrentPdf()">📤 Sdílet PDF (WhatsApp / e-mail)</button>
 </section>
 
 <section id="view-materials" class="view">
@@ -337,8 +338,10 @@
 <div id="previewOverlay">
   <div class="preview-toolbar">
     <button class="btn btn-outline btn-sm" style="color:#fff;border-color:#94a3b8;background:transparent;" onclick="closePreview()">← Zpět</button>
-    <span style="font-weight:700;font-size:14px;">Černobílý náhled</span>
-    <button class="btn btn-orange btn-sm" onclick="triggerPrint()">🖨️ Uložit PDF / Tisk</button>
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-outline btn-sm" style="color:#fff;border-color:#94a3b8;background:transparent;" onclick="triggerPrint()">🖨️ Tisk</button>
+      <button class="btn btn-orange btn-sm" onclick="shareCurrentPdf()">📤 Sdílet PDF</button>
+    </div>
   </div>
   <div class="preview-scroll"><div id="printArea" class="dl-sheet"></div></div>
 </div>
@@ -786,6 +789,17 @@ function openPreview() {
 }
 const closePreview = () => previewOverlay.classList.remove("open");
 const triggerPrint = () => { const j="Dodaci_list_"+(currentNote.number||"export"); if(window.AndroidApp&&AndroidApp.printDocument) AndroidApp.printDocument(j); else window.print(); };
+function shareCurrentPdf() {
+  saveCurrentDeliveryNote(false);
+  if (window.AndroidApp && AndroidApp.sharePdf) {
+    AndroidApp.sharePdf(JSON.stringify({
+      note: currentNote,
+      settings: db.settings
+    }));
+  } else {
+    alert("Sdílení PDF je dostupné v aplikaci Android. V prohlížeči použijte Náhled / Tisk.");
+  }
+}
 
 function switchTab(tab,btn) {
   document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
