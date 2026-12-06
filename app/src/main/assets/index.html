@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Dodací listy - SAFEGUARD SERVICE, a.s.</title>
+<style>
+  :root {
+    --orange: #eeb462;
+    --peach: #fae2c4;
+    --peach-alt: #fdf1e0;
+    --dark: #1e293b;
+    --muted: #64748b;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --border: #cbd5e1;
+    --accent: #d97706;
+    --danger: #dc2626;
+    --success: #16a34a;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--dark);
+    padding-bottom: 78px;
+  }
+
+  /* Top App Bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--dark);
+    color: #fff;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+  }
+  .topbar h1 { margin: 0; font-size: 17px; font-weight: 700; }
+  .topbar small { display: block; font-size: 11px; color: #f8c67d; font-weight: 500; }
+  .badge-nodph {
+    background: var(--orange);
+    color: #000;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 4px 8px;
+    border-radius: 6px;
+  }
+
+  /* Views */
+  .view { display: none; padding: 12px; max-width: 900px; margin: 0 auto; }
+  .view.active { display: block; }
+
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 12px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #475569;
+    margin: 0 0 10px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: 4px;
+  }
+  input, textarea, select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 15px;
+    font-family: inherit;
+    background: #fff;
+    color: var(--dark);
+    margin-bottom: 10px;
+  }
+  input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(217,119,6,0.18);
+  }
+
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row-ico { display: flex; gap: 8px; align-items: flex-start; }
+  .row-ico input { flex: 1; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: none;
+    border-radius: 8px;
+    padding: 11px 14px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn:active { opacity: 0.85; transform: scale(0.99); }
+  .btn-primary { background: var(--dark); color: #fff; }
+  .btn-orange { background: var(--orange); color: #000; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-danger { background: #fee2e2; color: var(--danger); }
+  .btn-outline { background: #fff; color: var(--dark); border: 1px solid var(--border); }
+  .btn-sm { padding: 7px 10px; font-size: 12px; }
+  .btn-block { width: 100%; }
+
+  /* Items list in editor */
+  .item-row {
+    background: #fffaf2;
+    border: 1px solid #f3d5a8;
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 8px;
+  }
+  .item-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .item-name { font-weight: 700; font-size: 14px; }
+  .item-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .qty-box {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    overflow: hidden;
+  }
+  .qty-box button {
+    border: none;
+    background: #f1f5f9;
+    padding: 6px 12px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .qty-box span {
+    padding: 0 10px;
+    font-weight: 700;
+    min-width: 34px;
+    text-align: center;
+  }
+
+  .total-bar {
+    background: var(--peach);
+    border: 2px solid #000;
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 800;
+    font-size: 17px;
+    margin-top: 8px;
+  }
+
+  /* Signature Pad */
+  .sig-wrap {
+    border: 1px dashed #64748b;
+    border-radius: 8px;
+    background: #fff;
+    touch-action: none;
+    overflow: hidden;
+  }
+  #sigCanvas {
+    width: 100%;
+    height: 140px;
+    display: block;
+    touch-action: none;
+  }
+
+  /* Material / History list items */
+  .list-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .list-card-main { flex: 1; min-width: 0; }
+  .list-card-title { font-weight: 700; font-size: 15px; word-break: break-word; }
+  .list-card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .list-card-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+  /* Bottom Navigation */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 64px;
+    background: #fff;
+    border-top: 1px solid #cbd5e1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    z-index: 30;
+  }
+  .nav-btn {
+    border: none;
+    background: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    gap: 3px;
+  }
+  .nav-btn.active {
+    color: var(--accent);
+    font-weight: 800;
+  }
+  .nav-ico { font-size: 19px; line-height: 1; }
+
+  /* Modals */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.65);
+    z-index: 50;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-sheet {
+    background: #fff;
+    width: 100%;
+    max-width: 720px;
+    max-height: 90vh;
+    border-radius: 16px 16px 0 0;
+    padding: 16px;
+    overflow-y: auto;
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .modal-header h2 { margin: 0; font-size: 17px; }
+
+  /* Fullscreen Print Preview Overlay */
+  #previewOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #475569;
+    z-index: 80;
+    flex-direction: column;
+  }
+  #previewOverlay.open { display: flex; }
+  .preview-toolbar {
+    background: var(--dark);
+    color: #fff;
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .preview-scroll {
+    flex: 1;
+    overflow: auto;
+    padding: 14px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  /* EXACT OPTYS-STYLE DODACI LIST SHEET */
+  .dl-sheet {
+    width: 210mm;
+    min-height: 280mm;
+    background: #fff;
+    padding: 10mm 11mm;
+    color: #000;
+    font-family: Arial, Helvetica, sans-serif;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.35);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .dl-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 5px;
+  }
+  .dl-title {
+    font-size: 23px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+  }
+  .dl-subtitle {
+    font-size: 11px;
+    font-weight: 600;
+    margin-left: 8px;
+  }
+  .dl-num-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-style: italic;
+  }
+  .dl-num-box {
+    background: #fae2c4;
+    padding: 5px 12px;
+    min-width: 140px;
+    font-style: normal;
+    font-weight: 700;
+    font-size: 14px;
+    text-align: center;
+    border: 1px solid #d4a366;
+  }
+
+  .dl-parties {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: #eeb462;
+    border: 2px solid #000;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
+  .dl-party {
+    padding: 8px 10px;
+    min-height: 105px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+  .dl-party:first-child { border-right: 2px solid #000; }
+  .dl-party-lbl { font-size: 11px; margin-bottom: 3px; }
+  .dl-party-name { font-size: 14px; font-weight: 800; margin-bottom: 2px; }
+  .dl-party-ids { margin-top: 8px; font-size: 12px; line-height: 1.4; }
+
+  .dl-meta-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    font-size: 12px;
+    padding: 2px 2px 5px 2px;
+  }
+
+  .dl-main-box {
+    border: 2px solid #000;
+    border-radius: 0 0 10px 10px;
+    overflow: hidden;
+  }
+
+  .dl-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+  }
+  .dl-table th {
+    background: #eeb462;
+    border-bottom: 2px solid #000;
+    border-right: 1px solid #000;
+    padding: 6px 5px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .dl-table th:last-child, .dl-table td:last-child { border-right: none; }
+  .dl-table td {
+    background: #fae2c4;
+    border-bottom: 1px solid #444;
+    border-right: 1px solid #444;
+    padding: 5px 6px;
+    height: 22px;
+    vertical-align: middle;
+  }
+  .dl-table tr:nth-child(even) td { background: #fdf0dd; }
+  .dl-c { text-align: center; }
+  .dl-r { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .dl-bottom {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    border-top: 2px solid #000;
+  }
+  .dl-bottom-left {
+    border-right: 2px solid #000;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .dl-note-box {
+    padding: 6px 8px;
+    font-size: 11px;
+    border-bottom: 1px solid #000;
+    min-height: 44px;
+  }
+  .dl-handover {
+    padding: 7px 8px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 10px;
+    font-size: 11px;
+  }
+  .dl-bottom-right {
+    display: flex;
+    flex-direction: column;
+  }
+  .dl-total-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 2px solid #000;
+  }
+  .dl-total-lbl {
+    background: #eeb462;
+    padding: 7px 8px;
+    font-weight: 700;
+    font-size: 12px;
+    border-right: 1px solid #000;
+    display: flex;
+    align-items: center;
+  }
+  .dl-total-val {
+    padding: 7px 8px;
+    font-weight: 900;
+    font-size: 14px;
+    text-align: right;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .dl-sig-box {
+    padding: 6px 8px;
+    flex: 1;
+    min-height: 92px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 11px;
+  }
+  .dl-sig-img {
+    max-width: 100%;
+    max-height: 68px;
+    object-fit: contain;
+    align-self: center;
+  }
+  .dl-footer-note {
+    font-size: 10px;
+    margin-top: 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  @media print {
+    @page { size: A4 portrait; margin: 0; }
+    body { margin: 0; padding: 0; background: #fff; }
+    .topbar, .view, .bottom-nav, .modal-backdrop, .preview-toolbar { display: none !important; }
+    #previewOverlay {
+      display: block !important;
+      position: static !important;
+      background: #fff !important;
+    }
+    .preview-scroll { padding: 0 !important; overflow: visible !important; }
+    .dl-sheet {
+      box-shadow: none !important;
+      width: 100% !important;
+      min-height: auto !important;
+      padding: 10mm !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div>
+    <h1>SAFEGUARD SERVICE, a.s.</h1>
+    <small>IČO: 25241303 • Dodací listy</small>
+  </div>
+  <span class="badge-nodph">BEZ DPH</span>
+</header>
+
+<!-- TAB 1: EDITOR DODACIHO LISTU -->
+<section id="view-editor" class="view active">
+  <div class="card">
+    <div class="card-title">
+      <span>Hlavička dodacího listu</span>
+      <button class="btn btn-outline btn-sm" onclick="newDeliveryNote()">+ Nový prázdný</button>
+    </div>
+    <div class="row-2">
+      <div>
+        <label>Číslo dodacího listu</label>
+        <input id="dlNumber" type="text" />
+      </div>
+      <div>
+        <label>Datum vystavení</label>
+        <input id="dlDate" type="date" />
+      </div>
+    </div>
+    <div>
+      <label>Číslo objednávky (volitelné)</label>
+      <input id="dlOrderNum" type="text" placeholder="např. OBJ-125" />
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Odběratel</span>
+      <button class="btn btn-outline btn-sm" onclick="openCustomerPicker()">Vybrat uloženého</button>
+    </div>
+    <label>IČO odběratele (pro automatické načtení z ARES)</label>
+    <div class="row-ico">
+      <input id="custIco" type="text" inputmode="numeric" placeholder="např. 25241303" />
+      <button class="btn btn-orange" type="button" onclick="fetchAres()">ARES</button>
+    </div>
+    <label>Název odběratele / Jméno</label>
+    <input id="custName" type="text" placeholder="Název firmy nebo jméno zákazníka" />
+    <label>Adresa</label>
+    <input id="custAddress" type="text" placeholder="Ulice, PSČ, Město" />
+    <div class="row-2">
+      <div>
+        <label>DIČ odběratele (volitelné)</label>
+        <input id="custDic" type="text" placeholder="CZ..." />
+      </div>
+      <div style="display:flex;align-items:flex-end;padding-bottom:10px;">
+        <button class="btn btn-outline btn-block btn-sm" type="button" onclick="saveCurrentCustomer()">Uložit odběratele</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Položky dodávky (bez DPH)</span>
+    </div>
+    <div class="row-2" style="margin-bottom:10px;">
+      <button class="btn btn-orange" type="button" onclick="openMaterialPicker()">+ Ze seznamu materiálu</button>
+      <button class="btn btn-outline" type="button" onclick="openCustomItemModal()">+ Vlastní položka</button>
+    </div>
+
+    <div id="dlItemsContainer"></div>
+
+    <div class="total-bar">
+      <span>Celkem bez DPH:</span>
+      <span id="dlTotalText">0,00 Kč</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Předání, doprava a podpis</span></div>
+    <div class="row-2">
+      <div>
+        <label>SPZ vozidla</label>
+        <input id="dlSpz" type="text" placeholder="např. 4K2 1234" />
+      </div>
+      <div>
+        <label>Datum předání</label>
+        <input id="dlHandoverDate" type="date" />
+      </div>
+    </div>
+    <div class="row-2">
+      <div>
+        <label>Expedoval (vydal)</label>
+        <input id="dlExpedoval" type="text" placeholder="Jméno technika" />
+      </div>
+      <div>
+        <label>Převzal</label>
+        <input id="dlPrevzal" type="text" placeholder="Jméno přebírajícího" />
+      </div>
+    </div>
+    <label>Poznámka na dodací list</label>
+    <input id="dlNote" type="text" value="Všechny ceny jsou uvedeny bez DPH." />
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+      <label style="margin:0;">Podpis převzetí (prstem na displej)</label>
+      <button class="btn btn-danger btn-sm" type="button" onclick="clearSignature()">Smazat podpis</button>
+    </div>
+    <div class="sig-wrap">
+      <canvas id="sigCanvas"></canvas>
+    </div>
+  </div>
+
+  <div class="row-2" style="margin-bottom:18px;">
+    <button class="btn btn-success" type="button" onclick="saveCurrentDeliveryNote(true)">Uložit list</button>
+    <button class="btn btn-primary" type="button" onclick="openPreview()">Náhled / PDF</button>
+  </div>
+</section>
+
+<!-- TAB 2: SEZNAM MATERIALU -->
+<section id="view-materials" class="view">
+  <div class="card">
+    <div class="card-title">
+      <span>Seznam materiálu a prací</span>
+      <button class="btn btn-orange btn-sm" onclick="openMaterialForm(null)">+ Přidat materiál</button>
+    </div>
+    <input id="matSearch" type="search" placeholder="Hledat materiál podle názvu nebo kódu..." oninput="renderMaterials()" />
+    <div id="materialsList"></div>
+  </div>
+</section>
+
+<!-- TAB 3: HISTORIE -->
+<section id="view-history" class="view">
+  <div class="card">
+    <div class="card-title"><span>Uložené dodací listy</span></div>
+    <input id="histSearch" type="search" placeholder="Hledat podle čísla nebo odběratele..." oninput="renderHistory()" />
+    <div id="historyList"></div>
+  </div>
+</section>
+
+<!-- TAB 4: NASTAVENI FIRMY -->
+<section id="view-settings" class="view">
+  <div class="card">
+    <div class="card-title"><span>Údaje dodavatele</span></div>
+    <label>Název firmy</label>
+    <input id="setCompanyName" type="text" />
+    <label>Adresa sídla</label>
+    <input id="setCompanyAddress" type="text" />
+    <div class="row-2">
+      <div>
+        <label>IČO</label>
+        <input id="setCompanyIco" type="text" />
+      </div>
+      <div>
+        <label>DIČ</label>
+        <input id="setCompanyDic" type="text" />
+      </div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer;">
+      <input id="setShowDic" type="checkbox" style="width:auto;margin:0;" />
+      <span>Zobrazovat DIČ na tiskovém formuláři</span>
+    </label>
+    <label>Kontakt na formulář (tel / e-mail)</label>
+    <input id="setCompanyContact" type="text" />
+    <div class="row-2">
+      <div>
+        <label>Výchozí „Expedoval“</label>
+        <input id="setDefaultExpedoval" type="text" />
+      </div>
+      <div>
+        <label>Další pořadové číslo</label>
+        <input id="setNextSeq" type="number" min="1" />
+      </div>
+    </div>
+    <button class="btn btn-success btn-block" type="button" onclick="saveSettings()">Uložit nastavení firmy</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Záloha dat (materiály i historie)</span></div>
+    <button class="btn btn-outline btn-block" style="margin-bottom:8px;" type="button" onclick="exportBackup()">Sdílet / Uložit zálohu (JSON)</button>
+    <label>Obnovit ze zálohy (vložte JSON text)</label>
+    <textarea id="importJsonText" rows="3" placeholder="Vložte obsah zálohy..."></textarea>
+    <button class="btn btn-orange btn-block" type="button" onclick="importBackup()">Obnovit data</button>
+  </div>
+</section>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-tab="editor" onclick="switchTab('editor', this)">
+    <span class="nav-ico">📄</span><span>Dodací list</span>
+  </button>
+  <button class="nav-btn" data-tab="materials" onclick="switchTab('materials', this)">
+    <span class="nav-ico">📦</span><span>Materiály</span>
+  </button>
+  <button class="nav-btn" data-tab="history" onclick="switchTab('history', this)">
+    <span class="nav-ico">🗂️</span><span>Historie</span>
+  </button>
+  <button class="nav-btn" data-tab="settings" onclick="switchTab('settings', this)">
+    <span class="nav-ico">⚙️</span><span>Firma</span>
+  </button>
+</nav>
+
+<!-- MODAL: PICK MATERIAL -->
+<div id="modalPicker" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2>Vybrat z materiálu</h2>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('modalPicker')">Zavřít</button>
+    </div>
+    <input id="pickerSearch" type="search" placeholder="Hledat materiál..." oninput="renderPickerMaterials()" />
+    <div id="pickerList"></div>
+  </div>
+</div>
+
+<!-- MODAL: ADD/EDIT MATERIAL IN CATALOG -->
+<div id="modalMatForm" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2 id="matFormTitle">Přidat materiál</h2>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('modalMatForm')">Zavřít</button>
+    </div>
+    <input id="matFormId" type="hidden" />
+    <label>Název materiálu / položky</label>
+    <input id="matFormName" type="text" placeholder="např. Kabel SYKFY 4x2x0,5" />
+    <div class="row-2">
+      <div>
+        <label>Jednotka</label>
+        <select id="matFormUnit">
+          <option value="ks">ks</option>
+          <option value="m">m</option>
+          <option value="hod">hod</option>
+          <option value="bal">bal</option>
+          <option value="kpl">kpl</option>
+          <option value="km">km</option>
+        </select>
+      </div>
+      <div>
+        <label>Cena za jedn. bez DPH (Kč)</label>
+        <input id="matFormPrice" type="number" step="0.01" inputmode="decimal" placeholder="0.00" />
+      </div>
+    </div>
+    <label>Kód / poznámka (volitelné)</label>
+    <input id="matFormCode" type="text" placeholder="např. MAT-01" />
+    <button class="btn btn-success btn-block" onclick="submitMaterialForm()">Uložit do seznamu materiálu</button>
+  </div>
+</div>
+
+<!-- MODAL: CUSTOM ITEM FOR CURRENT NOTE -->
+<div id="modalCustomItem" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2>Přidat vlastní položku</h2>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('modalCustomItem')">Zavřít</button>
+    </div>
+    <label>Druh dodávky (název položky)</label>
+    <input id="customName" type="text" placeholder="např. Montážní práce" />
+    <div class="row-2">
+      <div>
+        <label>Počet</label>
+        <input id="customQty" type="number" step="0.01" inputmode="decimal" value="1" />
+      </div>
+      <div>
+        <label>Jednotka</label>
+        <select id="customUnit">
+          <option value="ks">ks</option>
+          <option value="m">m</option>
+          <option value="hod">hod</option>
+          <option value="bal">bal</option>
+          <option value="kpl">kpl</option>
+          <option value="km">km</option>
+        </select>
+      </div>
+    </div>
+    <label>Cena za jednotku bez DPH (Kč)</label>
+    <input id="customPrice" type="number" step="0.01" inputmode="decimal" value="0" />
+    <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;cursor:pointer;">
+      <input id="customSaveToCatalog" type="checkbox" checked style="width:auto;margin:0;" />
+      <span>Uložit tuto položku také do seznamu materiálu</span>
+    </label>
+    <button class="btn btn-orange btn-block" onclick="submitCustomItem()">Přidat na dodací list</button>
+  </div>
+</div>
+
+<!-- MODAL: SAVED CUSTOMERS -->
+<div id="modalCustomers" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2>Uložení odběratelé</h2>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('modalCustomers')">Zavřít</button>
+    </div>
+    <div id="customersList"></div>
+  </div>
+</div>
+
+<!-- FULLSCREEN PREVIEW / PRINT -->
+<div id="previewOverlay">
+  <div class="preview-toolbar">
+    <button class="btn btn-outline btn-sm" style="color:#fff;border-color:#94a3b8;background:transparent;" onclick="closePreview()">← Zpět</button>
+    <span style="font-weight:700;font-size:14px;">Náhled dodacího listu</span>
+    <button class="btn btn-orange btn-sm" onclick="triggerPrint()">🖨️ Uložit PDF / Tisk</button>
+  </div>
+  <div class="preview-scroll">
+    <div id="printArea" class="dl-sheet"></div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "safeguard_dl_app_v1";
+
+function defaultData() {
+  return {
+    settings: {
+      companyName: "SAFEGUARD SERVICE, a.s.",
+      companyAddress: "Nádražní 316, 357 35 Chodov",
+      companyIco: "25241303",
+      companyDic: "CZ25241303",
+      showDic: false,
+      companyContact: "Tel.: +420 353 332 858 • safeguard@safeguard.cz",
+      defaultExpedoval: "",
+      nextSeq: 1
+    },
+    materials: [
+      { id: "m1", name: "Kabel SYKFY 4x2x0,5", unit: "m", price: 14, code: "KAB-01" },
+      { id: "m2", name: "Kabel UTP Cat5e PVC", unit: "m", price: 12, code: "KAB-02" },
+      { id: "m3", name: "Detektor pohybu PIR EZS", unit: "ks", price: 890, code: "EZS-01" },
+      { id: "m4", name: "Magnetický kontakt dveřní", unit: "ks", price: 190, code: "EZS-02" },
+      { id: "m5", name: "Akumulátor záložní 12V 7Ah", unit: "ks", price: 480, code: "AKU-01" },
+      { id: "m6", name: "IP kamera venkovní 4MPx", unit: "ks", price: 2450, code: "CCTV-01" },
+      { id: "m7", name: "Drobný instalační a spojovací materiál", unit: "kpl", price: 250, code: "MAT-01" },
+      { id: "m8", name: "Montážní a servisní práce technika", unit: "hod", price: 650, code: "PRA-01" },
+      { id: "m9", name: "Dopravné", unit: "km", price: 15, code: "DOP-01" }
+    ],
+    customers: [],
+    notes: []
+  };
+}
+
+let db = defaultData();
+let currentNote = null;
+
+function todayISO() {
+  const d = new Date();
+  return d.toISOString().slice(0, 10);
+}
+
+function formatDateCz(iso) {
+  if (!iso) return "";
+  const p = iso.split("-");
+  if (p.length !== 3) return iso;
+  return `${Number(p[2])}.${Number(p[1])}.${p[0]}`;
+}
+
+function fmtKc(num) {
+  const n = Number(num) || 0;
+  return n.toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " Kč";
+}
+
+function fmtNum(num) {
+  const n = Number(num) || 0;
+  return Number.isInteger(n) ? String(n) : n.toLocaleString("cs-CZ", { maximumFractionDigits: 2 });
+}
+
+function esc(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function persist() {
+  const json = JSON.stringify(db);
+  try { localStorage.setItem(STORAGE_KEY, json); } catch (_) {}
+  if (window.AndroidApp && AndroidApp.saveData) {
+    AndroidApp.saveData(json);
+  }
+}
+
+function loadDatabase() {
+  let raw = "";
+  if (window.AndroidApp && AndroidApp.loadData) {
+    raw = AndroidApp.loadData();
+  }
+  if (!raw) {
+    try { raw = localStorage.getItem(STORAGE_KEY) || ""; } catch (_) {}
+  }
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      db = {
+        ...defaultData(),
+        ...parsed,
+        settings: { ...defaultData().settings, ...(parsed.settings || {}) }
+      };
+    } catch (_) {
+      db = defaultData();
+    }
+  }
+}
+
+function genNumber(seq) {
+  const year = new Date().getFullYear();
+  return `DL-${year}-${String(seq).padStart(3, "0")}`;
+}
+
+function newDeliveryNote() {
+  currentNote = {
+    id: "dl_" + Date.now(),
+    number: genNumber(db.settings.nextSeq || 1),
+    date: todayISO(),
+    orderNum: "",
+    customer: { ico: "", name: "", address: "", dic: "" },
+    items: [],
+    spz: "",
+    expedoval: db.settings.defaultExpedoval || "",
+    prevzal: "",
+    handoverDate: todayISO(),
+    note: "Všechny ceny jsou uvedeny bez DPH.",
+    signature: ""
+  };
+  fillEditorFromNote();
+}
+
+function fillEditorFromNote() {
+  document.getElementById("dlNumber").value = currentNote.number;
+  document.getElementById("dlDate").value = currentNote.date;
+  document.getElementById("dlOrderNum").value = currentNote.orderNum;
+  document.getElementById("custIco").value = currentNote.customer.ico;
+  document.getElementById("custName").value = currentNote.customer.name;
+  document.getElementById("custAddress").value = currentNote.customer.address;
+  document.getElementById("custDic").value = currentNote.customer.dic;
+  document.getElementById("dlSpz").value = currentNote.spz;
+  document.getElementById("dlExpedoval").value = currentNote.expedoval;
+  document.getElementById("dlPrevzal").value = currentNote.prevzal;
+  document.getElementById("dlHandoverDate").value = currentNote.handoverDate;
+  document.getElementById("dlNote").value = currentNote.note;
+  loadSignatureToCanvas(currentNote.signature);
+  renderNoteItems();
+}
+
+function syncEditorToNote() {
+  currentNote.number = document.getElementById("dlNumber").value.trim();
+  currentNote.date = document.getElementById("dlDate").value;
+  currentNote.orderNum = document.getElementById("dlOrderNum").value.trim();
+  currentNote.customer = {
+    ico: document.getElementById("custIco").value.trim(),
+    name: document.getElementById("custName").value.trim(),
+    address: document.getElementById("custAddress").value.trim(),
+    dic: document.getElementById("custDic").value.trim()
+  };
+  currentNote.spz = document.getElementById("dlSpz").value.trim();
+  currentNote.expedoval = document.getElementById("dlExpedoval").value.trim();
+  currentNote.prevzal = document.getElementById("dlPrevzal").value.trim();
+  currentNote.handoverDate = document.getElementById("dlHandoverDate").value;
+  currentNote.note = document.getElementById("dlNote").value.trim();
+  currentNote.signature = hasSignature ? sigCanvas.toDataURL("image/png") : "";
+}
+
+function renderNoteItems() {
+  const cont = document.getElementById("dlItemsContainer");
+  if (!currentNote.items.length) {
+    cont.innerHTML = `<div style="text-align:center;padding:14px;color:#64748b;font-size:13px;">Zatím žádné položky. Přidejte materiál výše.</div>`;
+    document.getElementById("dlTotalText").textContent = fmtKc(0);
+    return;
+  }
+
+  let total = 0;
+  cont.innerHTML = currentNote.items.map((it, idx) => {
+    const lineTotal = (Number(it.qty) || 0) * (Number(it.price) || 0);
+    total += lineTotal;
+    return `
+      <div class="item-row">
+        <div class="item-top">
+          <div class="item-name">${idx + 1}. ${esc(it.name)}</div>
+          <button class="btn btn-danger btn-sm" type="button" onclick="removeNoteItem(${idx})">✕</button>
+        </div>
+        <div class="item-controls">
+          <div class="qty-box">
+            <button type="button" onclick="changeQty(${idx}, -1)">−</button>
+            <span>${fmtNum(it.qty)} ${esc(it.unit)}</span>
+            <button type="button" onclick="changeQty(${idx}, 1)">+</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input type="number" step="0.01" value="${it.price}" style="width:88px;margin:0;padding:5px 7px;font-size:13px;"
+              onchange="changeItemPrice(${idx}, this.value)" />
+            <span>Kč/${esc(it.unit)}</span>
+          </div>
+          <div style="font-weight:800;">${fmtKc(lineTotal)}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  document.getElementById("dlTotalText").textContent = fmtKc(total);
+}
+
+function changeQty(idx, delta) {
+  const cur = Number(currentNote.items[idx].qty) || 0;
+  const next = Math.max(0.1, Math.round((cur + delta) * 100) / 100);
+  currentNote.items[idx].qty = next;
+  renderNoteItems();
+}
+
+function changeItemPrice(idx, val) {
+  currentNote.items[idx].price = Math.max(0, Number(val) || 0);
+  renderNoteItems();
+}
+
+function removeNoteItem(idx) {
+  currentNote.items.splice(idx, 1);
+  renderNoteItems();
+}
+
+/* SIGNATURE PAD */
+const sigCanvas = document.getElementById("sigCanvas");
+const sigCtx = sigCanvas.getContext("2d");
+let drawing = false;
+let hasSignature = false;
+
+function resizeSigCanvas() {
+  const rect = sigCanvas.getBoundingClientRect();
+  const ratio = Math.max(window.devicePixelRatio || 1, 1);
+  if (rect.width === 0) return;
+  const old = hasSignature ? sigCanvas.toDataURL() : null;
+  sigCanvas.width = rect.width * ratio;
+  sigCanvas.height = 140 * ratio;
+  sigCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  sigCtx.lineWidth = 2.4;
+  sigCtx.lineCap = "round";
+  sigCtx.lineJoin = "round";
+  sigCtx.strokeStyle = "#000";
+  if (old) loadSignatureToCanvas(old);
+}
+
+function loadSignatureToCanvas(dataUrl) {
+  sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+  hasSignature = false;
+  if (!dataUrl) return;
+  const img = new Image();
+  img.onload = () => {
+    const rect = sigCanvas.getBoundingClientRect();
+    sigCtx.drawImage(img, 0, 0, rect.width || 300, 140);
+    hasSignature = true;
+  };
+  img.src = dataUrl;
+}
+
+function clearSignature() {
+  sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+  hasSignature = false;
+}
+
+function getPos(e) {
+  const r = sigCanvas.getBoundingClientRect();
+  const touch = e.touches ? e.touches[0] : e;
+  return { x: touch.clientX - r.left, y: touch.clientY - r.top };
+}
+
+sigCanvas.addEventListener("pointerdown", (e) => {
+  drawing = true;
+  hasSignature = true;
+  const p = getPos(e);
+  sigCtx.beginPath();
+  sigCtx.moveTo(p.x, p.y);
+});
+sigCanvas.addEventListener("pointermove", (e) => {
+  if (!drawing) return;
+  const p = getPos(e);
+  sigCtx.lineTo(p.x, p.y);
+  sigCtx.stroke();
+});
+window.addEventListener("pointerup", () => { drawing = false; });
+
+/* ARES */
+function fetchAres() {
+  const ico = document.getElementById("custIco").value.trim();
+  if (!ico) { alert("Zadejte prosím IČO."); return; }
+  if (window.AndroidApp && AndroidApp.lookupAres) {
+    AndroidApp.lookupAres(ico);
+  } else {
+    alert("ARES vyhledávání je dostupné v aplikaci Android.");
+  }
+}
+
+window.onAresResult = function(jsonStr) {
+  try {
+    const res = JSON.parse(jsonStr);
+    if (!res.ok) {
+      alert(res.error || "Chyba ARES.");
+      return;
+    }
+    document.getElementById("custIco").value = res.ico || "";
+    document.getElementById("custName").value = res.name || "";
+    document.getElementById("custAddress").value = res.address || "";
+    document.getElementById("custDic").value = res.dic || "";
+  } catch (_) {
+    alert("Nepodařilo se zpracovat odpověď ARES.");
+  }
+};
+
+/* CUSTOMERS */
+function saveCurrentCustomer() {
+  const name = document.getElementById("custName").value.trim();
+  if (!name) { alert("Zadejte název odběratele."); return; }
+  const c = {
+    id: "c_" + Date.now(),
+    ico: document.getElementById("custIco").value.trim(),
+    name,
+    address: document.getElementById("custAddress").value.trim(),
+    dic: document.getElementById("custDic").value.trim()
+  };
+  const existingIdx = db.customers.findIndex(x => (c.ico && x.ico === c.ico) || x.name.toLowerCase() === c.name.toLowerCase());
+  if (existingIdx >= 0) db.customers[existingIdx] = { ...db.customers[existingIdx], ...c };
+  else db.customers.unshift(c);
+  persist();
+  alert("Odběratel uložen.");
+}
+
+function openCustomerPicker() {
+  const cont = document.getElementById("customersList");
+  if (!db.customers.length) {
+    cont.innerHTML = `<p style="color:#64748b;font-size:14px;">Zatím nemáte uložené žádné odběratele.</p>`;
+  } else {
+    cont.innerHTML = db.customers.map((c, idx) => `
+      <div class="list-card">
+        <div class="list-card-main" onclick="pickCustomer(${idx})" style="cursor:pointer;">
+          <div class="list-card-title">${esc(c.name)}</div>
+          <div class="list-card-sub">${esc(c.address)} ${c.ico ? "• IČO: " + esc(c.ico) : ""}</div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="deleteCustomer(${idx})">Smazat</button>
+      </div>
+    `).join("");
+  }
+  openModal("modalCustomers");
+}
+
+function pickCustomer(idx) {
+  const c = db.customers[idx];
+  document.getElementById("custIco").value = c.ico || "";
+  document.getElementById("custName").value = c.name || "";
+  document.getElementById("custAddress").value = c.address || "";
+  document.getElementById("custDic").value = c.dic || "";
+  closeModal("modalCustomers");
+}
+
+function deleteCustomer(idx) {
+  db.customers.splice(idx, 1);
+  persist();
+  openCustomerPicker();
+}
+
+/* MATERIALS CATALOG */
+function renderMaterials() {
+  const q = (document.getElementById("matSearch").value || "").toLowerCase();
+  const list = db.materials.filter(m =>
+    m.name.toLowerCase().includes(q) || (m.code || "").toLowerCase().includes(q)
+  );
+  const cont = document.getElementById("materialsList");
+  if (!list.length) {
+    cont.innerHTML = `<p style="color:#64748b;font-size:14px;">Žádný materiál nenalezen.</p>`;
+    return;
+  }
+  cont.innerHTML = list.map(m => `
+    <div class="list-card">
+      <div class="list-card-main">
+        <div class="list-card-title">${esc(m.name)}</div>
+        <div class="list-card-sub">${fmtKc(m.price)} / ${esc(m.unit)} ${m.code ? "• " + esc(m.code) : ""}</div>
+      </div>
+      <div class="list-card-actions">
+        <button class="btn btn-outline btn-sm" data-id="${esc(m.id)}" onclick="openMaterialForm(this.dataset.id)">Upravit</button>
+        <button class="btn btn-danger btn-sm" data-id="${esc(m.id)}" onclick="deleteMaterial(this.dataset.id)">✕</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function openMaterialForm(id) {
+  const m = id ? db.materials.find(x => x.id === id) : null;
+  document.getElementById("matFormTitle").textContent = m ? "Upravit materiál" : "Přidat materiál";
+  document.getElementById("matFormId").value = m ? m.id : "";
+  document.getElementById("matFormName").value = m ? m.name : "";
+  document.getElementById("matFormUnit").value = m ? m.unit : "ks";
+  document.getElementById("matFormPrice").value = m ? m.price : "";
+  document.getElementById("matFormCode").value = m ? (m.code || "") : "";
+  openModal("modalMatForm");
+}
+
+function submitMaterialForm() {
+  const id = document.getElementById("matFormId").value;
+  const name = document.getElementById("matFormName").value.trim();
+  const unit = document.getElementById("matFormUnit").value;
+  const price = Number(document.getElementById("matFormPrice").value) || 0;
+  const code = document.getElementById("matFormCode").value.trim();
+  if (!name) { alert("Zadejte název materiálu."); return; }
+
+  if (id) {
+    const idx = db.materials.findIndex(x => x.id === id);
+    if (idx >= 0) db.materials[idx] = { id, name, unit, price, code };
+  } else {
+    db.materials.unshift({ id: "m_" + Date.now(), name, unit, price, code });
+  }
+  persist();
+  closeModal("modalMatForm");
+  renderMaterials();
+}
+
+function deleteMaterial(id) {
+  if (!confirm("Opravdu smazat tuto položku ze seznamu materiálu?")) return;
+  db.materials = db.materials.filter(x => x.id !== id);
+  persist();
+  renderMaterials();
+}
+
+function openMaterialPicker() {
+  document.getElementById("pickerSearch").value = "";
+  renderPickerMaterials();
+  openModal("modalPicker");
+}
+
+function renderPickerMaterials() {
+  const q = (document.getElementById("pickerSearch").value || "").toLowerCase();
+  const list = db.materials.filter(m =>
+    m.name.toLowerCase().includes(q) || (m.code || "").toLowerCase().includes(q)
+  );
+  const cont = document.getElementById("pickerList");
+  cont.innerHTML = list.map(m => `
+    <div class="list-card" style="cursor:pointer;" data-id="${esc(m.id)}" onclick="pickMaterial(this.dataset.id)">
+      <div class="list-card-main">
+        <div class="list-card-title">${esc(m.name)}</div>
+        <div class="list-card-sub">${fmtKc(m.price)} / ${esc(m.unit)}</div>
+      </div>
+      <span class="btn btn-orange btn-sm">+ Přidat</span>
+    </div>
+  `).join("") || `<p style="color:#64748b;">Nic nenalezeno.</p>`;
+}
+
+function pickMaterial(id) {
+  const m = db.materials.find(x => x.id === id);
+  if (!m) return;
+  currentNote.items.push({ name: m.name, qty: 1, unit: m.unit, price: m.price });
+  renderNoteItems();
+  closeModal("modalPicker");
+}
+
+function openCustomItemModal() {
+  document.getElementById("customName").value = "";
+  document.getElementById("customQty").value = "1";
+  document.getElementById("customUnit").value = "ks";
+  document.getElementById("customPrice").value = "0";
+  document.getElementById("customSaveToCatalog").checked = true;
+  openModal("modalCustomItem");
+}
+
+function submitCustomItem() {
+  const name = document.getElementById("customName").value.trim();
+  const qty = Number(document.getElementById("customQty").value) || 1;
+  const unit = document.getElementById("customUnit").value;
+  const price = Number(document.getElementById("customPrice").value) || 0;
+  const saveCat = document.getElementById("customSaveToCatalog").checked;
+
+  if (!name) { alert("Zadejte název položky."); return; }
+  currentNote.items.push({ name, qty, unit, price });
+
+  if (saveCat) {
+    const exists = db.materials.some(m => m.name.toLowerCase() === name.toLowerCase());
+    if (!exists) {
+      db.materials.unshift({ id: "m_" + Date.now(), name, unit, price, code: "" });
+    }
+  }
+  persist();
+  renderNoteItems();
+  closeModal("modalCustomItem");
+}
+
+/* SAVE & HISTORY */
+function saveCurrentDeliveryNote(showToast) {
+  syncEditorToNote();
+  const idx = db.notes.findIndex(n => n.id === currentNote.id);
+  const copy = JSON.parse(JSON.stringify(currentNote));
+  if (idx >= 0) {
+    db.notes[idx] = copy;
+  } else {
+    db.notes.unshift(copy);
+    db.settings.nextSeq = (Number(db.settings.nextSeq) || 1) + 1;
+  }
+  persist();
+  if (showToast) alert("Dodací list byl uložen do historie.");
+}
+
+function renderHistory() {
+  const q = (document.getElementById("histSearch").value || "").toLowerCase();
+  const list = db.notes.filter(n =>
+    (n.number || "").toLowerCase().includes(q) ||
+    (n.customer?.name || "").toLowerCase().includes(q)
+  );
+  const cont = document.getElementById("historyList");
+  if (!list.length) {
+    cont.innerHTML = `<p style="color:#64748b;font-size:14px;">Zatím nemáte žádné uložené dodací listy.</p>`;
+    return;
+  }
+  cont.innerHTML = list.map(n => {
+    const sum = (n.items || []).reduce((a, b) => a + (Number(b.qty) || 0) * (Number(b.price) || 0), 0);
+    return `
+      <div class="list-card">
+        <div class="list-card-main">
+          <div class="list-card-title">${esc(n.number)} — ${esc(n.customer?.name || "Bez odběratele")}</div>
+          <div class="list-card-sub">${formatDateCz(n.date)} • ${fmtKc(sum)} bez DPH</div>
+        </div>
+        <div class="list-card-actions">
+          <button class="btn btn-outline btn-sm" data-id="${esc(n.id)}" onclick="loadNoteFromHistory(this.dataset.id)">Otevřít</button>
+          <button class="btn btn-danger btn-sm" data-id="${esc(n.id)}" onclick="deleteNoteFromHistory(this.dataset.id)">✕</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function loadNoteFromHistory(id) {
+  const found = db.notes.find(n => n.id === id);
+  if (!found) return;
+  currentNote = JSON.parse(JSON.stringify(found));
+  fillEditorFromNote();
+  switchTab("editor", document.querySelector('[data-tab="editor"]'));
+}
+
+function deleteNoteFromHistory(id) {
+  if (!confirm("Smazat tento dodací list z historie?")) return;
+  db.notes = db.notes.filter(n => n.id !== id);
+  persist();
+  renderHistory();
+}
+
+/* SETTINGS */
+function renderSettings() {
+  const s = db.settings;
+  document.getElementById("setCompanyName").value = s.companyName || "";
+  document.getElementById("setCompanyAddress").value = s.companyAddress || "";
+  document.getElementById("setCompanyIco").value = s.companyIco || "";
+  document.getElementById("setCompanyDic").value = s.companyDic || "";
+  document.getElementById("setShowDic").checked = !!s.showDic;
+  document.getElementById("setCompanyContact").value = s.companyContact || "";
+  document.getElementById("setDefaultExpedoval").value = s.defaultExpedoval || "";
+  document.getElementById("setNextSeq").value = s.nextSeq || 1;
+}
+
+function saveSettings() {
+  db.settings = {
+    companyName: document.getElementById("setCompanyName").value.trim(),
+    companyAddress: document.getElementById("setCompanyAddress").value.trim(),
+    companyIco: document.getElementById("setCompanyIco").value.trim(),
+    companyDic: document.getElementById("setCompanyDic").value.trim(),
+    showDic: document.getElementById("setShowDic").checked,
+    companyContact: document.getElementById("setCompanyContact").value.trim(),
+    defaultExpedoval: document.getElementById("setDefaultExpedoval").value.trim(),
+    nextSeq: Math.max(1, Number(document.getElementById("setNextSeq").value) || 1)
+  };
+  persist();
+  alert("Nastavení firmy bylo uloženo.");
+}
+
+function exportBackup() {
+  const json = JSON.stringify(db, null, 2);
+  if (window.AndroidApp && AndroidApp.shareText) {
+    AndroidApp.shareText("Záloha Dodací listy SAFEGUARD", json);
+  } else {
+    prompt("Zkopírujte zálohu:", json);
+  }
+}
+
+function importBackup() {
+  const raw = document.getElementById("importJsonText").value.trim();
+  if (!raw) { alert("Vložte text zálohy."); return; }
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed.materials || !parsed.settings) throw new Error("Neplatný formát");
+    db = parsed;
+    persist();
+    renderSettings();
+    renderMaterials();
+    renderHistory();
+    alert("Záloha byla úspěšně obnovena.");
+  } catch (_) {
+    alert("Neplatný formát zálohy JSON.");
+  }
+}
+
+/* PREVIEW & PRINT (OPTYS DODACI LIST BEZ DPH) */
+function openPreview() {
+  saveCurrentDeliveryNote(false);
+  const s = db.settings;
+  const n = currentNote;
+
+  let total = 0;
+  const rowsHtml = [];
+  const totalRows = Math.max(12, n.items.length);
+
+  for (let i = 0; i < totalRows; i++) {
+    const it = n.items[i];
+    if (it) {
+      const lineTotal = (Number(it.qty) || 0) * (Number(it.price) || 0);
+      total += lineTotal;
+      rowsHtml.push(`
+        <tr>
+          <td class="dl-c">${i + 1}</td>
+          <td>${esc(it.name)}</td>
+          <td class="dl-c">${fmtNum(it.qty)}</td>
+          <td class="dl-c">${esc(it.unit)}</td>
+          <td class="dl-r">${fmtKc(it.price)}</td>
+          <td class="dl-r"><strong>${fmtKc(lineTotal)}</strong></td>
+        </tr>
+      `);
+    } else {
+      rowsHtml.push(`
+        <tr>
+          <td class="dl-c">&nbsp;</td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+      `);
+    }
+  }
+
+  const dicSupHtml = s.showDic && s.companyDic ? `<br/>DIČ: ${esc(s.companyDic)}` : "";
+  const dicCustHtml = n.customer.dic ? `<br/>DIČ: ${esc(n.customer.dic)}` : "";
+
+  document.getElementById("printArea").innerHTML = `
+    <div class="dl-top">
+      <div>
+        <span class="dl-title">DODACÍ LIST</span>
+        <span class="dl-subtitle">(bez DPH)</span>
+      </div>
+      <div class="dl-num-wrap">
+        <span>číslo:</span>
+        <div class="dl-num-box">${esc(n.number)}</div>
+      </div>
+    </div>
+
+    <div class="dl-parties">
+      <div class="dl-party">
+        <div>
+          <div class="dl-party-lbl">Dodavatel:</div>
+          <div class="dl-party-name">${esc(s.companyName)}</div>
+          <div>${esc(s.companyAddress)}</div>
+          <div style="font-size:10.5px;margin-top:2px;">${esc(s.companyContact)}</div>
+        </div>
+        <div class="dl-party-ids">
+          IČ: <strong>${esc(s.companyIco)}</strong>${dicSupHtml}
+        </div>
+      </div>
+      <div class="dl-party">
+        <div>
+          <div class="dl-party-lbl">Odběratel:</div>
+          <div class="dl-party-name">${esc(n.customer.name || "—")}</div>
+          <div>${esc(n.customer.address)}</div>
+        </div>
+        <div class="dl-party-ids">
+          ${n.customer.ico ? `IČ: <strong>${esc(n.customer.ico)}</strong>` : "IČ:"}${dicCustHtml}
+        </div>
+      </div>
+    </div>
+
+    <div class="dl-meta-row">
+      <div>Datum vystavení: <strong>${formatDateCz(n.date)}</strong></div>
+      <div>Číslo objednávky: <strong>${esc(n.orderNum)}</strong></div>
+    </div>
+
+    <div class="dl-main-box">
+      <table class="dl-table">
+        <thead>
+          <tr>
+            <th style="width:7%;">Položka</th>
+            <th style="width:45%;">Druh dodávky</th>
+            <th style="width:10%;">Počet</th>
+            <th style="width:8%;">Jedn.</th>
+            <th style="width:15%;">Cena za j.<br/>bez DPH</th>
+            <th style="width:15%;">Cena celkem<br/>bez DPH</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml.join("")}
+        </tbody>
+      </table>
+
+      <div class="dl-bottom">
+        <div class="dl-bottom-left">
+          <div class="dl-note-box">
+            <strong>Poznámka:</strong> ${esc(n.note)}
+          </div>
+          <div class="dl-handover">
+            <div>SPZ: <strong>${esc(n.spz)}</strong></div>
+            <div>Převzal: <strong>${esc(n.prevzal)}</strong></div>
+            <div>Expedoval: <strong>${esc(n.expedoval)}</strong></div>
+            <div>Datum předání: <strong>${formatDateCz(n.handoverDate)}</strong></div>
+          </div>
+        </div>
+        <div class="dl-bottom-right">
+          <div class="dl-total-row">
+            <div class="dl-total-lbl">Celkem bez DPH<br/>K úhradě</div>
+            <div class="dl-total-val">${fmtKc(total)}</div>
+          </div>
+          <div class="dl-sig-box">
+            <div>Razítko a podpis:</div>
+            ${n.signature ? `<img class="dl-sig-img" src="${n.signature}" />` : `<div style="height:56px;"></div>`}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dl-footer-note">
+      <span>Dodavatel: ${esc(s.companyName)}, IČ: ${esc(s.companyIco)}</span>
+      <span>Všechny položky bez DPH</span>
+    </div>
+  `;
+
+  document.getElementById("previewOverlay").classList.add("open");
+}
+
+function closePreview() {
+  document.getElementById("previewOverlay").classList.remove("open");
+}
+
+function triggerPrint() {
+  const job = "Dodaci_list_" + (currentNote.number || "export");
+  if (window.AndroidApp && AndroidApp.printDocument) {
+    AndroidApp.printDocument(job);
+  } else {
+    window.print();
+  }
+}
+
+/* NAVIGATION & MODALS */
+function switchTab(tab, btn) {
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("view-" + tab).classList.add("active");
+  if (btn) btn.classList.add("active");
+
+  if (tab === "materials") renderMaterials();
+  if (tab === "history") renderHistory();
+  if (tab === "settings") renderSettings();
+  if (tab === "editor") setTimeout(resizeSigCanvas, 50);
+}
+
+function openModal(id) { document.getElementById(id).classList.add("open"); }
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+window.handleAndroidBack = function() {
+  if (document.getElementById("previewOverlay").classList.contains("open")) {
+    closePreview();
+    return true;
+  }
+  const openModals = document.querySelectorAll(".modal-backdrop.open");
+  if (openModals.length) {
+    openModals.forEach(m => m.classList.remove("open"));
+    return true;
+  }
+  return false;
+};
+
+/* INIT */
+loadDatabase();
+newDeliveryNote();
+setTimeout(resizeSigCanvas, 100);
+window.addEventListener("resize", resizeSigCanvas);
+</script>
+</body>
+</html>
