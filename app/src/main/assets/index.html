@@ -33,11 +33,12 @@
   .btn-danger { background:#fee2e2; color:var(--danger); }
   .btn-outline { background:#fff; color:var(--dark); border:1px solid var(--border); }
   .btn-sm { padding:7px 10px; font-size:12px; }
+  .btn-xs { padding:5px 8px; font-size:12px; }
   .btn-block { width:100%; }
 
   .item-row { background:#fffaf2; border:1px solid #f3d5a8; border-radius:10px; padding:10px; margin-bottom:8px; }
   .item-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px; }
-  .item-name { font-weight:700; font-size:14px; word-break:break-word; }
+  .item-name { font-weight:700; font-size:14px; word-break:break-word; flex:1; min-width:0; }
   .item-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:13px; }
   .qty-box { display:inline-flex; align-items:center; border:1px solid var(--border); border-radius:8px; background:#fff; overflow:hidden; }
   .qty-box button { border:none; background:#f1f5f9; padding:7px 12px; font-size:16px; font-weight:700; cursor:pointer; }
@@ -65,6 +66,11 @@
   .list-card-title { font-weight:700; font-size:15px; word-break:break-word; }
   .list-card-sub { font-size:12px; color:var(--muted); margin-top:2px; }
   .list-card-actions { display:flex; gap:6px; flex-shrink:0; }
+
+  .hist-summary { background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:9px 12px; font-size:13px; color:var(--dark); margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+  .hist-card { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:12px; margin-bottom:8px; }
+  .hist-card-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+  .hist-card-actions { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:9px; }
 
   .bottom-nav { position:fixed; bottom:0; left:0; right:0; height:64px; background:#fff; border-top:1px solid #cbd5e1; display:grid; grid-template-columns:repeat(4,1fr); z-index:30; }
   .nav-btn { border:none; background:none; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:var(--muted); cursor:pointer; gap:3px; }
@@ -226,7 +232,9 @@
 <section id="view-history" class="view">
   <div class="card">
     <div class="card-title"><span>Uložené dodací listy</span></div>
+    <select id="histMonthFilter" onchange="renderHistory()"></select>
     <input id="histSearch" type="search" placeholder="Hledat podle PCO, odběratele nebo data..." oninput="renderHistory()" />
+    <div id="histSummary" class="hist-summary"></div>
     <div id="historyList"></div>
   </div>
 </section>
@@ -417,6 +425,7 @@
 <script>
 const STORAGE_KEY = "safeguard_dl_app_v4";
 const DRAFT_KEY = "safeguard_dl_draft_v1";
+const MONTH_NAMES = ["Leden","Únor","Březen","Duben","Květen","Červen","Červenec","Srpen","Září","Říjen","Listopad","Prosinec"];
 function defaultData() {
   return {
     settings: {
@@ -622,15 +631,18 @@ function renderNoteItems() {
     dlSummaryLabel.textContent = "Počet položek: 0"; dlTotalText.textContent = ""; return;
   }
   let baseTotal = 0, anyPriced = false;
+  const len = currentNote.items.length;
   dlItemsContainer.innerHTML = currentNote.items.map((it, idx) => {
     const p = hasPrice(it.price), line = p ? round2((Number(it.qty)||0)*Number(it.price)) : 0;
     const step = it.unit === "hod" ? 0.5 : 1;
     if (p) { baseTotal = round2(baseTotal+line); anyPriced = true; }
     return `<div class="item-row">
       <div class="item-top"><div class="item-name">${idx+1}. ${esc(it.name)}</div>
-        <div style="display:flex;gap:6px;flex-shrink:0;">
-          <button class="btn btn-outline btn-sm" type="button" onclick="openEditNoteItem(${idx})">✏️</button>
-          <button class="btn btn-danger btn-sm" type="button" onclick="removeNoteItem(${idx})">✕</button>
+        <div style="display:flex;gap:4px;flex-shrink:0;">
+          <button class="btn btn-outline btn-xs" type="button" onclick="moveNoteItem(${idx},-1)" ${idx===0?"disabled style='opacity:.35;'":""}>↑</button>
+          <button class="btn btn-outline btn-xs" type="button" onclick="moveNoteItem(${idx},1)" ${idx===len-1?"disabled style='opacity:.35;'":""}>↓</button>
+          <button class="btn btn-outline btn-xs" type="button" onclick="openEditNoteItem(${idx})">✏️</button>
+          <button class="btn btn-danger btn-xs" type="button" onclick="removeNoteItem(${idx})">✕</button>
         </div></div>
       <div class="item-controls">
         <div class="qty-box">
@@ -648,6 +660,17 @@ function renderNoteItems() {
   }).join("");
   dlSummaryLabel.textContent = `Položek: ${currentNote.items.length}`;
   dlTotalText.textContent = anyPriced ? `Bez DPH: ${fmtKc(baseTotal)}` : "Ceny nevyplněny";
+}
+
+function moveNoteItem(idx, dir) {
+  const target = idx + dir;
+  if (target < 0 || target >= currentNote.items.length) return;
+  const arr = currentNote.items;
+  const tmp = arr[idx];
+  arr[idx] = arr[target];
+  arr[target] = tmp;
+  renderNoteItems();
+  saveDraft();
 }
 
 const changeQty = (i,d) => {
@@ -925,28 +948,98 @@ function saveCurrentDeliveryNote(toast) {
   if (idx>=0) db.notes[idx]=copy; else db.notes.unshift(copy);
   persist(); saveDraft(); if(toast) alert("Dodací list uložen do historie.");
 }
+
+function populateHistoryMonths() {
+  const sel = document.getElementById("histMonthFilter");
+  const prev = sel.value || "ALL";
+  const monthsSet = new Set();
+  const curYm = todayISO().slice(0, 7);
+  monthsSet.add(curYm);
+  db.notes.forEach(n => {
+    if (n.date && /^\d{4}-\d{2}/.test(n.date)) monthsSet.add(n.date.slice(0, 7));
+  });
+  const sorted = Array.from(monthsSet).sort().reverse();
+  sel.innerHTML = `<option value="ALL">Všechny měsíce</option>` + sorted.map(ym => {
+    const [y, m] = ym.split("-");
+    const label = `${MONTH_NAMES[Number(m)-1] || m} ${y}${ym === curYm ? " (tento měsíc)" : ""}`;
+    return `<option value="${ym}">${label}</option>`;
+  }).join("");
+  sel.value = sorted.includes(prev) ? prev : "ALL";
+}
+
 function renderHistory() {
+  const ym = document.getElementById("histMonthFilter").value || "ALL";
   const q = (histSearch.value||"").toLowerCase();
-  const list = db.notes.filter(n =>
-    (n.pco||n.orderNum||"").toLowerCase().includes(q) ||
-    (n.customer?.name||"").toLowerCase().includes(q) ||
-    formatDateCz(n.date).toLowerCase().includes(q)
-  );
+  const list = db.notes.filter(n => {
+    if (ym !== "ALL" && !(n.date||"").startsWith(ym)) return false;
+    return (n.pco||n.orderNum||"").toLowerCase().includes(q) ||
+      (n.customer?.name||"").toLowerCase().includes(q) ||
+      formatDateCz(n.date).toLowerCase().includes(q);
+  });
+
+  let sumHod = 0, sumKm = 0;
+  list.forEach(n => {
+    (n.items || []).forEach(it => {
+      const val = Number(it.qty) || 0;
+      if (it.unit === "hod") sumHod = round2(sumHod + val);
+      else if (it.unit === "km") sumKm = round2(sumKm + val);
+    });
+  });
+
+  histSummary.innerHTML = `
+    <span>Dodáků: <strong>${list.length}</strong></span>
+    <span>Práce: <strong>${fmtNum(sumHod)} hod</strong></span>
+    <span>Cesta: <strong>${fmtNum(sumKm)} km</strong></span>
+  `;
+
   historyList.innerHTML = list.length ? list.map(n=>{
     const pco = n.pco || n.orderNum || "";
     const title = pco ? `PCO ${esc(pco)} — ${esc(n.customer?.name||"Bez odběratele")}` : esc(n.customer?.name||"Bez odběratele");
-    return `<div class="list-card"><div class="list-card-main">
-      <div class="list-card-title">${title}</div>
-      <div class="list-card-sub">${formatDateCz(n.date)} • ${(n.items||[]).length} položek</div></div>
-      <div class="list-card-actions">
+    return `<div class="hist-card">
+      <div class="hist-card-top">
+        <div class="list-card-main">
+          <div class="list-card-title">${title}</div>
+          <div class="list-card-sub">${formatDateCz(n.date)} • ${(n.items||[]).length} položek</div>
+        </div>
+        <button class="btn btn-danger btn-xs" data-id="${esc(n.id)}" onclick="deleteNoteFromHistory(this.dataset.id)">✕</button>
+      </div>
+      <div class="hist-card-actions">
         <button class="btn btn-outline btn-sm" data-id="${esc(n.id)}" onclick="loadNoteFromHistory(this.dataset.id)">Otevřít</button>
-        <button class="btn btn-orange btn-sm" data-id="${esc(n.id)}" onclick="duplicateNoteFromHistory(this.dataset.id)">📋 Kopie</button>
-        <button class="btn btn-danger btn-sm" data-id="${esc(n.id)}" onclick="deleteNoteFromHistory(this.dataset.id)">✕</button>
-      </div></div>`;
-  }).join("") : `<p style="color:#64748b;">Zatím žádné uložené dodací listy.</p>`;
+        <button class="btn btn-outline btn-sm" data-id="${esc(n.id)}" onclick="duplicateNoteFromHistory(this.dataset.id)">📋 Kopie</button>
+        <button class="btn btn-orange btn-sm" data-id="${esc(n.id)}" onclick="shareNotePdfById(this.dataset.id)">📤 PDF</button>
+        <button class="btn btn-outline btn-sm" style="border-color:#16a34a;color:#15803d;" data-id="${esc(n.id)}" onclick="shareNoteExcelById(this.dataset.id)">📊 Excel</button>
+      </div>
+    </div>`;
+  }).join("") : `<p style="color:#64748b;">Žádné dodací listy pro vybraný filtr.</p>`;
 }
+
+function shareNotePdfById(id) {
+  const f = db.notes.find(n => n.id === id);
+  if (!f) return;
+  if (window.AndroidApp && AndroidApp.sharePdf) {
+    AndroidApp.sharePdf(JSON.stringify({ note: f, settings: db.settings }));
+  } else {
+    alert("Sdílení PDF je dostupné v aplikaci Android.");
+  }
+}
+
+function shareNoteExcelById(id) {
+  const f = db.notes.find(n => n.id === id);
+  if (!f) return;
+  if (window.AndroidApp && AndroidApp.shareExcel) {
+    AndroidApp.shareExcel(JSON.stringify({ note: f, settings: db.settings }));
+  } else {
+    alert("Export do Excelu (.xlsx) je dostupný v aplikaci Android.");
+  }
+}
+
 function loadNoteFromHistory(id) {
   const f = db.notes.find(n=>n.id===id); if(!f) return;
+  syncEditorToNote();
+  const isUnsavedDraft = currentNote.items.length > 0 && !db.notes.some(x => x.id === currentNote.id);
+  if (isUnsavedDraft && !confirm("V editoru máš neuložený dodací list. Otevřením staršího listu ho přepíšeš. Pokračovat?")) {
+    return;
+  }
   currentNote = JSON.parse(JSON.stringify(f)); fillEditorFromNote(); saveDraft();
   switchTab("editor", document.querySelector('[data-tab="editor"]'));
 }
@@ -968,7 +1061,13 @@ function duplicateNoteFromHistory(id) {
   saveDraft();
   switchTab("editor", document.querySelector('[data-tab="editor"]'));
 }
-function deleteNoteFromHistory(id) { if(!confirm("Smazat tento dodací list?")) return; db.notes=db.notes.filter(n=>n.id!==id); persist(); renderHistory(); }
+function deleteNoteFromHistory(id) {
+  if(!confirm("Smazat tento dodací list?")) return;
+  db.notes=db.notes.filter(n=>n.id!==id);
+  persist();
+  populateHistoryMonths();
+  renderHistory();
+}
 
 function renderSettings() {
   const s = db.settings;
@@ -1088,6 +1187,7 @@ function applyImportedBackupText(raw) {
     persist();
     renderSettings();
     renderMaterials();
+    populateHistoryMonths();
     renderHistory();
     newDeliveryNote();
     saveDraft();
@@ -1217,7 +1317,7 @@ function switchTab(tab,btn) {
   document.getElementById("view-"+tab).classList.add("active");
   if(btn) btn.classList.add("active");
   if(tab==="materials") renderMaterials();
-  if(tab==="history") renderHistory();
+  if(tab==="history") { populateHistoryMonths(); renderHistory(); }
   if(tab==="settings") renderSettings();
 }
 const openModal = id => document.getElementById(id).classList.add("open");
