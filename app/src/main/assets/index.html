@@ -212,7 +212,10 @@
     <button class="btn btn-success" type="button" onclick="saveCurrentDeliveryNote(true)">Uložit list</button>
     <button class="btn btn-primary" type="button" onclick="openPreview()">Náhled / Tisk</button>
   </div>
-  <button class="btn btn-orange btn-block" style="margin-bottom:18px;" type="button" onclick="shareCurrentPdf()">📤 Sdílet PDF (WhatsApp / e-mail)</button>
+  <div class="row-2" style="margin-bottom:18px;">
+    <button class="btn btn-orange" type="button" onclick="shareCurrentPdf()">📤 Sdílet PDF</button>
+    <button class="btn btn-outline" style="border-color:#16a34a;color:#15803d;" type="button" onclick="shareCurrentExcel()">📊 Sdílet Excel</button>
+  </div>
 </section>
 
 <section id="view-materials" class="view">
@@ -370,7 +373,8 @@
     <button class="btn btn-outline btn-sm" style="color:#fff;border-color:#94a3b8;background:transparent;" onclick="closePreview()">← Zpět</button>
     <div style="display:flex;gap:6px;">
       <button class="btn btn-outline btn-sm" style="color:#fff;border-color:#94a3b8;background:transparent;" onclick="triggerPrint()">🖨️ Tisk</button>
-      <button class="btn btn-orange btn-sm" onclick="shareCurrentPdf()">📤 Sdílet PDF</button>
+      <button class="btn btn-orange btn-sm" onclick="shareCurrentPdf()">📤 PDF</button>
+      <button class="btn btn-success btn-sm" onclick="shareCurrentExcel()">📊 Excel</button>
     </div>
   </div>
   <div class="preview-scroll"><div id="printArea" class="dl-sheet"></div></div>
@@ -953,7 +957,7 @@ function openPreview() {
   previewOverlay.classList.add("open");
 }
 const closePreview = () => previewOverlay.classList.remove("open");
-const triggerPrint = () => { const j="Dodaci_list_"+(currentNote.number||"export"); if(window.AndroidApp&&AndroidApp.printDocument) AndroidApp.printDocument(j); else window.print(); };
+const triggerPrint = () => { const j=(currentNote.number||"DL").replace(/[^a-zA-Z0-9._-]/g,"_"); if(window.AndroidApp&&AndroidApp.printDocument) AndroidApp.printDocument(j); else window.print(); };
 function shareCurrentPdf() {
   saveCurrentDeliveryNote(false);
   if (window.AndroidApp && AndroidApp.sharePdf) {
@@ -963,6 +967,17 @@ function shareCurrentPdf() {
     }));
   } else {
     alert("Sdílení PDF je dostupné v aplikaci Android. V prohlížeči použijte Náhled / Tisk.");
+  }
+}
+function shareCurrentExcel() {
+  saveCurrentDeliveryNote(false);
+  if (window.AndroidApp && AndroidApp.shareExcel) {
+    AndroidApp.shareExcel(JSON.stringify({
+      note: currentNote,
+      settings: db.settings
+    }));
+  } else {
+    alert("Export do Excelu (.xlsx) je dostupný v aplikaci Android.");
   }
 }
 
