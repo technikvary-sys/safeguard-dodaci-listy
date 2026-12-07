@@ -428,7 +428,7 @@ class MainActivity : AppCompatActivity() {
             if (supAddr.isNotBlank()) append("\n$supAddr")
             if (supContact.isNotBlank()) append("\n$supContact")
             append("\nIČ: $supIco")
-            if (supDic.isNotBlank()) append("   DIČ: $supDic")
+            if (supDic.isNotBlank()) append("\nDIČ: $supDic")
         }
 
         val cust = note.optJSONObject("customer") ?: JSONObject()
@@ -440,8 +440,8 @@ class MainActivity : AppCompatActivity() {
         val custBlock = buildString {
             append(custName)
             if (custAddr.isNotBlank()) append("\n$custAddr")
-            if (custIco.isNotBlank()) append("\nIČ: $custIco")
-            if (custDic.isNotBlank()) append(if (custIco.isNotBlank()) "   DIČ: $custDic" else "\nDIČ: $custDic")
+            append(if (custIco.isNotBlank()) "\nIČ: $custIco" else "\nIČ:")
+            if (custDic.isNotBlank()) append("\nDIČ: $custDic")
         }
 
         val items = note.optJSONArray("items") ?: JSONArray()
@@ -460,42 +460,50 @@ class MainActivity : AppCompatActivity() {
 
         fun formulaCell(ref: String, style: Int, formula: String): String = """<c r="$ref" s="$style"><f>$formula</f></c>"""
 
-        merges.add("A1:D1")
+        // Row 1: Nadpis + cislo DL
+        merges.add("A1:E1")
         rowsXml.append("""<row r="1" ht="26" customHeight="1">""")
         rowsXml.append(strCell("A1", 1, "DODACÍ LIST"))
         rowsXml.append(emptyCell("B1", 1))
         rowsXml.append(emptyCell("C1", 1))
         rowsXml.append(emptyCell("D1", 1))
-        rowsXml.append(strCell("E1", 9, "Číslo DL:"))
-        rowsXml.append(strCell("F1", 9, dlNumber))
+        rowsXml.append(emptyCell("E1", 1))
+        rowsXml.append(strCell("F1", 9, "číslo:"))
+        rowsXml.append(strCell("G1", 9, dlNumber))
         rowsXml.append("</row>")
 
+        // Row 2: Mezera
         rowsXml.append("""<row r="2" ht="8" customHeight="1"/>""")
 
+        // Row 3: Hlavicky Dodavatel / Odberatel
         merges.add("A3:C3")
-        merges.add("D3:F3")
+        merges.add("D3:G3")
         rowsXml.append("""<row r="3" ht="20" customHeight="1">""")
-        rowsXml.append(strCell("A3", 8, "DODAVATEL"))
+        rowsXml.append(strCell("A3", 8, "DODAVATEL:"))
         rowsXml.append(emptyCell("B3", 8))
         rowsXml.append(emptyCell("C3", 8))
-        rowsXml.append(strCell("D3", 8, "ODBĚRATEL"))
+        rowsXml.append(strCell("D3", 8, "ODBĚRATEL:"))
         rowsXml.append(emptyCell("E3", 8))
         rowsXml.append(emptyCell("F3", 8))
+        rowsXml.append(emptyCell("G3", 8))
         rowsXml.append("</row>")
 
+        // Row 4: Udaje Dodavatel / Odberatel
         merges.add("A4:C4")
-        merges.add("D4:F4")
-        rowsXml.append("""<row r="4" ht="72" customHeight="1">""")
+        merges.add("D4:G4")
+        rowsXml.append("""<row r="4" ht="74" customHeight="1">""")
         rowsXml.append(strCell("A4", 10, supBlock))
         rowsXml.append(emptyCell("B4", 10))
         rowsXml.append(emptyCell("C4", 10))
         rowsXml.append(strCell("D4", 10, custBlock))
         rowsXml.append(emptyCell("E4", 10))
         rowsXml.append(emptyCell("F4", 10))
+        rowsXml.append(emptyCell("G4", 10))
         rowsXml.append("</row>")
 
+        // Row 5: Datum vystaveni + PCO
         merges.add("A5:C5")
-        merges.add("D5:F5")
+        merges.add("D5:G5")
         rowsXml.append("""<row r="5" ht="20" customHeight="1">""")
         rowsXml.append(strCell("A5", 4, "Datum vystavení: $dateStr"))
         rowsXml.append(emptyCell("B5", 4))
@@ -503,19 +511,24 @@ class MainActivity : AppCompatActivity() {
         rowsXml.append(strCell("D5", 4, "Číslo PCO: $pcoStr"))
         rowsXml.append(emptyCell("E5", 4))
         rowsXml.append(emptyCell("F5", 4))
+        rowsXml.append(emptyCell("G5", 4))
         rowsXml.append("</row>")
 
+        // Row 6: Mezera
         rowsXml.append("""<row r="6" ht="8" customHeight="1"/>""")
 
+        // Row 7: Hlavicka tabulky polozek (shodna s PDF)
         rowsXml.append("""<row r="7" ht="28" customHeight="1">""")
         rowsXml.append(strCell("A7", 3, "Pol."))
         rowsXml.append(strCell("B7", 3, "Druh dodávky"))
         rowsXml.append(strCell("C7", 3, "Počet"))
         rowsXml.append(strCell("D7", 3, "Jedn."))
-        rowsXml.append(strCell("E7", 3, "Cena za j.\nbez DPH"))
-        rowsXml.append(strCell("F7", 3, "Cena celkem\nbez DPH"))
+        rowsXml.append(strCell("E7", 3, "% DPH"))
+        rowsXml.append(strCell("F7", 3, "Cena za j.\nbez DPH"))
+        rowsXml.append(strCell("G7", 3, "Cena celkem\ns DPH"))
         rowsXml.append("</row>")
 
+        // Rows 8..: Polozky
         val firstItemRow = 8
         for (i in 0 until totalRows) {
             val r = firstItemRow + i
@@ -532,76 +545,135 @@ class MainActivity : AppCompatActivity() {
                 rowsXml.append(strCell("B$r", 4, name))
                 rowsXml.append(numCell("C$r", 5, qtyXml))
                 rowsXml.append(strCell("D$r", 5, unit))
+                rowsXml.append(emptyCell("E$r", 5))
                 if (price != null) {
-                    rowsXml.append(numCell("E$r", 6, String.format(Locale.US, "%.2f", price)))
+                    rowsXml.append(numCell("F$r", 6, String.format(Locale.US, "%.2f", price)))
                 } else {
-                    rowsXml.append(emptyCell("E$r", 6))
+                    rowsXml.append(emptyCell("F$r", 6))
                 }
             } else {
                 rowsXml.append(emptyCell("A$r", 5))
                 rowsXml.append(emptyCell("B$r", 4))
                 rowsXml.append(emptyCell("C$r", 5))
                 rowsXml.append(emptyCell("D$r", 5))
-                rowsXml.append(emptyCell("E$r", 6))
+                rowsXml.append(emptyCell("E$r", 5))
+                rowsXml.append(emptyCell("F$r", 6))
             }
-            rowsXml.append(formulaCell("F$r", 6, "IF(OR(C$r=&quot;&quot;,E$r=&quot;&quot;),&quot;&quot;,ROUND(C$r*E$r,2))"))
+            rowsXml.append(
+                formulaCell(
+                    "G$r",
+                    6,
+                    "IF(OR(C$r=&quot;&quot;,F$r=&quot;&quot;),&quot;&quot;,ROUND(C$r*F$r*(1+IF(E$r=&quot;&quot;,0,IF(E$r&lt;1,E$r,E$r/100))),2))"
+                )
+            )
             rowsXml.append("</row>")
         }
 
         val lastItemRow = firstItemRow + totalRows - 1
-        val totalRow = lastItemRow + 1
-        merges.add("A$totalRow:E$totalRow")
-        rowsXml.append("""<row r="$totalRow" ht="22" customHeight="1">""")
-        rowsXml.append(strCell("A$totalRow", 8, "CELKEM BEZ DPH"))
-        rowsXml.append(emptyCell("B$totalRow", 8))
-        rowsXml.append(emptyCell("C$totalRow", 8))
-        rowsXml.append(emptyCell("D$totalRow", 8))
-        rowsXml.append(emptyCell("E$totalRow", 8))
-        rowsXml.append(formulaCell("F$totalRow", 7, "SUM(F$firstItemRow:F$lastItemRow)"))
+
+        // Spodni cast navazujici primo pod tabulkou (shodna s PDF)
+        val b0 = lastItemRow + 1
+        val b1 = b0 + 1
+        val b2 = b0 + 2
+        val b3 = b0 + 3
+        val b4 = b0 + 4
+        val b5 = b0 + 5
+        val b6 = b0 + 6
+
+        merges.add("C$b0:D$b0")
+        merges.add("E$b0:E$b1")
+        merges.add("F$b0:G$b1")
+        merges.add("C$b1:D$b1")
+        merges.add("C$b2:D$b2")
+        merges.add("C$b3:D$b3")
+        merges.add("E$b2:F$b6")
+        merges.add("G$b2:G$b6")
+        merges.add("A$b4:D$b4")
+        merges.add("A$b5:B$b5")
+        merges.add("C$b5:D$b5")
+        merges.add("A$b6:B$b6")
+        merges.add("C$b6:D$b6")
+
+        // b0: DPH hlavicka + K uhrade (horni polovina)
+        rowsXml.append("""<row r="$b0" ht="18" customHeight="1">""")
+        rowsXml.append(strCell("A$b0", 3, "DPH %"))
+        rowsXml.append(strCell("B$b0", 3, "Celkem Kč bez DPH"))
+        rowsXml.append(strCell("C$b0", 3, "DPH Kč"))
+        rowsXml.append(emptyCell("D$b0", 3))
+        rowsXml.append(strCell("E$b0", 9, "K úhradě"))
+        rowsXml.append(formulaCell("F$b0", 7, "SUM(G$firstItemRow:G$lastItemRow)"))
+        rowsXml.append(emptyCell("G$b0", 7))
         rowsXml.append("</row>")
 
-        val spacerRow = totalRow + 1
-        rowsXml.append("""<row r="$spacerRow" ht="8" customHeight="1"/>""")
+        // b1: DPH radek 1 + K uhrade (dolni polovina)
+        rowsXml.append("""<row r="$b1" ht="18" customHeight="1">""")
+        rowsXml.append(emptyCell("A$b1", 5))
+        rowsXml.append(emptyCell("B$b1", 6))
+        rowsXml.append(formulaCell("C$b1", 6, "IF(OR(A$b1=&quot;&quot;,B$b1=&quot;&quot;),&quot;&quot;,ROUND(B$b1*IF(A$b1&lt;1,A$b1,A$b1/100),2))"))
+        rowsXml.append(emptyCell("D$b1", 6))
+        rowsXml.append(emptyCell("E$b1", 9))
+        rowsXml.append(emptyCell("F$b1", 7))
+        rowsXml.append(emptyCell("G$b1", 7))
+        rowsXml.append("</row>")
 
-        val noteRow = spacerRow + 1
+        // b2: DPH radek 2 + Zacatek podpisu
+        rowsXml.append("""<row r="$b2" ht="18" customHeight="1">""")
+        rowsXml.append(emptyCell("A$b2", 5))
+        rowsXml.append(emptyCell("B$b2", 6))
+        rowsXml.append(formulaCell("C$b2", 6, "IF(OR(A$b2=&quot;&quot;,B$b2=&quot;&quot;),&quot;&quot;,ROUND(B$b2*IF(A$b2&lt;1,A$b2,A$b2/100),2))"))
+        rowsXml.append(emptyCell("D$b2", 6))
+        rowsXml.append(strCell("E$b2", 10, "Podpis dodavatele:"))
+        rowsXml.append(emptyCell("F$b2", 10))
+        rowsXml.append(strCell("G$b2", 10, "Podpis odběratele:"))
+        rowsXml.append("</row>")
+
+        // b3: DPH radek 3
+        rowsXml.append("""<row r="$b3" ht="18" customHeight="1">""")
+        rowsXml.append(emptyCell("A$b3", 5))
+        rowsXml.append(emptyCell("B$b3", 6))
+        rowsXml.append(formulaCell("C$b3", 6, "IF(OR(A$b3=&quot;&quot;,B$b3=&quot;&quot;),&quot;&quot;,ROUND(B$b3*IF(A$b3&lt;1,A$b3,A$b3/100),2))"))
+        rowsXml.append(emptyCell("D$b3", 6))
+        rowsXml.append(emptyCell("E$b3", 10))
+        rowsXml.append(emptyCell("F$b3", 10))
+        rowsXml.append(emptyCell("G$b3", 10))
+        rowsXml.append("</row>")
+
+        // b4: Poznamka
         val rawNote = note.optString("note", "").trim()
-        merges.add("A$noteRow:F$noteRow")
-        rowsXml.append("""<row r="$noteRow" ht="30" customHeight="1">""")
-        rowsXml.append(strCell("A$noteRow", 10, "Poznámka: $rawNote"))
-        rowsXml.append(emptyCell("B$noteRow", 10))
-        rowsXml.append(emptyCell("C$noteRow", 10))
-        rowsXml.append(emptyCell("D$noteRow", 10))
-        rowsXml.append(emptyCell("E$noteRow", 10))
-        rowsXml.append(emptyCell("F$noteRow", 10))
+        rowsXml.append("""<row r="$b4" ht="28" customHeight="1">""")
+        rowsXml.append(strCell("A$b4", 10, "Poznámka: $rawNote"))
+        rowsXml.append(emptyCell("B$b4", 10))
+        rowsXml.append(emptyCell("C$b4", 10))
+        rowsXml.append(emptyCell("D$b4", 10))
+        rowsXml.append(emptyCell("E$b4", 10))
+        rowsXml.append(emptyCell("F$b4", 10))
+        rowsXml.append(emptyCell("G$b4", 10))
         rowsXml.append("</row>")
 
-        val handRow1 = noteRow + 1
-        val handRow2 = noteRow + 2
+        // b5 & b6: SPZ, Prevzal, Expedoval, Datum predani
         val spz = note.optString("spz", "")
         val prevzal = note.optString("prevzal", "")
         val expedoval = note.optString("expedoval", "")
         val handDate = formatDateCz(note.optString("handoverDate", ""))
 
-        merges.add("A$handRow1:C$handRow1")
-        merges.add("D$handRow1:F$handRow1")
-        rowsXml.append("""<row r="$handRow1" ht="20" customHeight="1">""")
-        rowsXml.append(strCell("A$handRow1", 4, "SPZ vozidla: $spz"))
-        rowsXml.append(emptyCell("B$handRow1", 4))
-        rowsXml.append(emptyCell("C$handRow1", 4))
-        rowsXml.append(strCell("D$handRow1", 4, "Převzal: $prevzal"))
-        rowsXml.append(emptyCell("E$handRow1", 4))
-        rowsXml.append(emptyCell("F$handRow1", 4))
+        rowsXml.append("""<row r="$b5" ht="22" customHeight="1">""")
+        rowsXml.append(strCell("A$b5", 4, "SPZ: $spz"))
+        rowsXml.append(emptyCell("B$b5", 4))
+        rowsXml.append(strCell("C$b5", 4, "Převzal: $prevzal"))
+        rowsXml.append(emptyCell("D$b5", 4))
+        rowsXml.append(emptyCell("E$b5", 10))
+        rowsXml.append(emptyCell("F$b5", 10))
+        rowsXml.append(emptyCell("G$b5", 10))
         rowsXml.append("</row>")
 
-        merges.add("A$handRow2:C$handRow2")
-        merges.add("D$handRow2:F$handRow2")
-        rowsXml.append("""<row r="$handRow2" ht="20" customHeight="1">""")
-        rowsXml.append(strCell("A$handRow2", 4, "Expedoval: $expedoval"))
-        rowsXml.append(emptyCell("B$handRow2", 4))
-        rowsXml.append(emptyCell("C$handRow2", 4))
-        rowsXml.append(strCell("D$handRow2", 4, "Datum předání: $handDate"))
-        rowsXml.append(emptyCell("E$handRow2", 4))
-        rowsXml.append(emptyCell("F$handRow2", 4))
+        rowsXml.append("""<row r="$b6" ht="22" customHeight="1">""")
+        rowsXml.append(strCell("A$b6", 4, "Expedoval: $expedoval"))
+        rowsXml.append(emptyCell("B$b6", 4))
+        rowsXml.append(strCell("C$b6", 4, "Datum předání: $handDate"))
+        rowsXml.append(emptyCell("D$b6", 4))
+        rowsXml.append(emptyCell("E$b6", 10))
+        rowsXml.append(emptyCell("F$b6", 10))
+        rowsXml.append(emptyCell("G$b6", 10))
         rowsXml.append("</row>")
 
         val mergesXml = merges.joinToString("") { """<mergeCell ref="$it"/>""" }
@@ -611,12 +683,13 @@ class MainActivity : AppCompatActivity() {
   <sheetViews><sheetView workbookViewId="0"/></sheetViews>
   <sheetFormatPr defaultRowHeight="18"/>
   <cols>
-    <col min="1" max="1" width="6" customWidth="1"/>
-    <col min="2" max="2" width="42" customWidth="1"/>
+    <col min="1" max="1" width="7" customWidth="1"/>
+    <col min="2" max="2" width="36" customWidth="1"/>
     <col min="3" max="3" width="10" customWidth="1"/>
-    <col min="4" max="4" width="8" customWidth="1"/>
-    <col min="5" max="5" width="18" customWidth="1"/>
-    <col min="6" max="6" width="19" customWidth="1"/>
+    <col min="4" max="4" width="12" customWidth="1"/>
+    <col min="5" max="5" width="10" customWidth="1"/>
+    <col min="6" max="6" width="16" customWidth="1"/>
+    <col min="7" max="7" width="17" customWidth="1"/>
   </cols>
   <sheetData>$rowsXml</sheetData>
   <mergeCells count="${merges.size}">$mergesXml</mergeCells>
