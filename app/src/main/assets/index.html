@@ -37,7 +37,7 @@
 
   .item-row { background:#fffaf2; border:1px solid #f3d5a8; border-radius:10px; padding:10px; margin-bottom:8px; }
   .item-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px; }
-  .item-name { font-weight:700; font-size:14px; }
+  .item-name { font-weight:700; font-size:14px; word-break:break-word; }
   .item-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:13px; }
   .qty-box { display:inline-flex; align-items:center; border:1px solid var(--border); border-radius:8px; background:#fff; overflow:hidden; }
   .qty-box button { border:none; background:#f1f5f9; padding:7px 12px; font-size:16px; font-weight:700; cursor:pointer; }
@@ -47,6 +47,10 @@
   .price-opt-input { width:112px; margin:0; padding:6px 8px; font-size:13px; }
   .total-bar { background:var(--peach); border:2px solid #000; border-radius:10px; padding:11px 14px; display:flex; justify-content:space-between; align-items:center; font-weight:800; font-size:14px; margin-top:8px; gap:8px; flex-wrap:wrap; }
 
+  .note-chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+  .note-chip { border:1px solid #cbd5e1; background:#f8fafc; color:#334155; border-radius:999px; padding:5px 10px; font-size:11.5px; font-weight:600; cursor:pointer; font-family:inherit; }
+  .note-chip:active { background:var(--peach); border-color:var(--accent); }
+
   .sig-wrap { border:2px dashed #64748b; border-radius:10px; background:#fff; touch-action:none; overflow:hidden; }
   .sig-canvas { width:100%; height:180px; display:block; touch-action:none; }
   .sig-canvas-lg { width:100%; height:260px; display:block; touch-action:none; }
@@ -55,8 +59,9 @@
   .cust-sig-box { border:1.5px dashed #64748b; border-radius:10px; background:#fff; padding:10px; min-height:90px; display:flex; align-items:center; justify-content:center; cursor:pointer; margin-bottom:8px; }
   .cust-sig-box img { max-height:78px; max-width:100%; object-fit:contain; }
 
-  .list-card { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
-  .list-card-main { flex:1; min-width:0; }
+  .list-card { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .list-card.fav-card { background:#fffaf2; border-color:#f3d5a8; }
+  .list-card-main { flex:1; min-width:160px; }
   .list-card-title { font-weight:700; font-size:15px; word-break:break-word; }
   .list-card-sub { font-size:12px; color:var(--muted); margin-top:2px; }
   .list-card-actions { display:flex; gap:6px; flex-shrink:0; }
@@ -130,7 +135,7 @@
 
 <section id="view-editor" class="view active">
   <div class="card">
-    <div class="card-title"><span>Hlavička dodacího listu</span><button class="btn btn-outline btn-sm" onclick="newDeliveryNote()">+ Nový prázdný</button></div>
+    <div class="card-title"><span>Hlavička dodacího listu</span><button class="btn btn-outline btn-sm" onclick="confirmNewDeliveryNote()">+ Nový prázdný</button></div>
     <label>Datum vystavení</label>
     <input id="dlDate" type="date" />
     <label>Číslo PCO (podle něj lze najít uloženého zákazníka)</label>
@@ -179,6 +184,7 @@
       <div><label>Převzal</label><input id="dlPrevzal" type="text" placeholder="Jméno přebírajícího" /></div>
     </div>
     <label>Poznámka na dodací list (volitelné)</label>
+    <div id="noteChips" class="note-chips"></div>
     <input id="dlNote" type="text" placeholder="např. Doplňující popis k montáži..." />
 
     <label>Můj podpis (dodavatel / technik)</label>
@@ -247,7 +253,7 @@
   </div>
 
   <div class="card">
-    <div class="card-title"><span>Údaje dodavatele</span></div>
+    <div class="card-title"><span>Údaje dodavatele a šablony</span></div>
     <label>Název firmy</label><input id="setCompanyName" type="text" />
     <label>Adresa sídla</label><input id="setCompanyAddress" type="text" />
     <div class="row-2">
@@ -260,6 +266,8 @@
     </label>
     <label>E-mail na formulář</label><input id="setCompanyContact" type="email" />
     <label>Výchozí „Expedoval“</label><input id="setDefaultExpedoval" type="text" />
+    <label>Rychlé šablony poznámek (každá na nový řádek)</label>
+    <textarea id="setNoteTemplates" rows="4" placeholder="Např. Pravidelná kontrola a servis EZS"></textarea>
     <button class="btn btn-success btn-block" type="button" onclick="saveSettings()">Uložit nastavení firmy</button>
   </div>
 
@@ -317,6 +325,27 @@
       <button class="btn btn-danger" type="button" onclick="clearCustModalSignature()">Smazat</button>
       <button class="btn btn-success" type="button" onclick="saveCustSignature()">✅ Použít podpis</button>
     </div>
+  </div>
+</div>
+
+<div id="modalEditNoteItem" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-header"><h2>Upravit položku na dodáku</h2><button class="btn btn-outline btn-sm" onclick="closeModal('modalEditNoteItem')">Zavřít</button></div>
+    <input id="editItemIdx" type="hidden" />
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+      <label style="margin:0;">Druh dodávky (název položky)</label>
+      <button class="btn btn-outline btn-sm" type="button" onclick="appendSnToEditName()">+ S/N:</button>
+    </div>
+    <input id="editItemName" type="text" placeholder="Název položky / popis / S/N" />
+    <div class="row-2">
+      <div><label>Počet</label><input id="editItemQty" type="text" inputmode="decimal" /></div>
+      <div><label>Jednotka</label>
+        <select id="editItemUnit"><option value="ks">ks</option><option value="m">m</option><option value="hod">hod</option><option value="bal">bal</option><option value="kpl">kpl</option><option value="km">km</option></select>
+      </div>
+    </div>
+    <label>Cena za jednotku bez DPH (volitelné)</label>
+    <input id="editItemPrice" type="text" inputmode="decimal" placeholder="nechte prázdné" />
+    <button class="btn btn-success btn-block" type="button" onclick="submitEditNoteItem()">Uložit změnu na dodací list</button>
   </div>
 </div>
 
@@ -387,24 +416,31 @@
 
 <script>
 const STORAGE_KEY = "safeguard_dl_app_v4";
+const DRAFT_KEY = "safeguard_dl_draft_v1";
 function defaultData() {
   return {
     settings: {
       companyName:"SAFEGUARD SERVICE, a.s.", companyAddress:"Nádražní 316, 357 35 Chodov",
       companyIco:"25241303", companyDic:"CZ25241303", showDic:false,
       companyContact:"roman.bilsky@safeguard.cz",
-      defaultExpedoval:"", supplierSignature:"", companyLogo:""
+      defaultExpedoval:"", supplierSignature:"", companyLogo:"",
+      noteTemplates:[
+        "Pravidelná kontrola a servis EZS",
+        "Výměna záložního akumulátoru",
+        "Předáno zákazníkovi bez závad, zaškolena obsluha",
+        "Servisní výjezd"
+      ]
     },
     materials: [
-      {id:"m1",name:"Kabel SYKFY 4x2x0,5",unit:"m",price:"",code:"KAB-01"},
-      {id:"m2",name:"Kabel UTP Cat5e PVC",unit:"m",price:"",code:"KAB-02"},
-      {id:"m3",name:"Detektor pohybu PIR EZS",unit:"ks",price:"",code:"EZS-01"},
-      {id:"m4",name:"Magnetický kontakt dveřní",unit:"ks",price:"",code:"EZS-02"},
-      {id:"m5",name:"Akumulátor záložní 12V 7Ah",unit:"ks",price:"",code:"AKU-01"},
-      {id:"m6",name:"IP kamera venkovní 4MPx",unit:"ks",price:"",code:"CCTV-01"},
-      {id:"m7",name:"Drobný instalační a spojovací materiál",unit:"kpl",price:"",code:"MAT-01"},
-      {id:"m8",name:"Montážní a servisní práce technika",unit:"hod",price:"",code:"PRA-01"},
-      {id:"m9",name:"Dopravné",unit:"km",price:"",code:"DOP-01"}
+      {id:"m1",name:"Kabel SYKFY 4x2x0,5",unit:"m",price:"",code:"KAB-01",fav:false},
+      {id:"m2",name:"Kabel UTP Cat5e PVC",unit:"m",price:"",code:"KAB-02",fav:false},
+      {id:"m3",name:"Detektor pohybu PIR EZS",unit:"ks",price:"",code:"EZS-01",fav:false},
+      {id:"m4",name:"Magnetický kontakt dveřní",unit:"ks",price:"",code:"EZS-02",fav:false},
+      {id:"m5",name:"Akumulátor záložní 12V 7Ah",unit:"ks",price:"",code:"AKU-01",fav:false},
+      {id:"m6",name:"IP kamera venkovní 4MPx",unit:"ks",price:"",code:"CCTV-01",fav:false},
+      {id:"m7",name:"Drobný instalační a spojovací materiál",unit:"kpl",price:"",code:"MAT-01",fav:false},
+      {id:"m8",name:"Montážní a servisní práce technika",unit:"hod",price:"",code:"PRA-01",fav:false},
+      {id:"m9",name:"Dopravné",unit:"km",price:"",code:"DOP-01",fav:false}
     ],
     customers: [], notes: []
   };
@@ -424,6 +460,11 @@ function persist() {
   try { localStorage.setItem(STORAGE_KEY, j); } catch(_){}
   if (window.AndroidApp && AndroidApp.saveData) AndroidApp.saveData(j);
 }
+function saveDraft() {
+  if (!currentNote) return;
+  syncEditorToNote();
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(currentNote)); } catch(_){}
+}
 function loadDatabase() {
   let raw = (window.AndroidApp && AndroidApp.loadData) ? AndroidApp.loadData() : "";
   if (!raw) { try { raw = localStorage.getItem(STORAGE_KEY)||""; } catch(_){} }
@@ -439,14 +480,49 @@ function loadDatabase() {
   }
 }
 
-function newDeliveryNote() {
-  currentNote = {
+function emptyNoteTemplate() {
+  return {
     id:"dl_"+Date.now(), date:todayISO(), pco:"",
     customer:{ico:"",name:"",address:"",dic:"",email:""}, items:[], spz:"",
     expedoval:db.settings.defaultExpedoval||"", prevzal:"", handoverDate:todayISO(),
     note:"", includeSupplierSig:true, signature:""
   };
+}
+
+function newDeliveryNote() {
+  currentNote = emptyNoteTemplate();
   fillEditorFromNote();
+}
+
+function confirmNewDeliveryNote() {
+  syncEditorToNote();
+  const hasWork = currentNote.items.length > 0 || currentNote.customer.name || currentNote.customer.ico ||
+    currentNote.pco || currentNote.note || currentNote.signature || currentNote.prevzal;
+  if (hasWork && !confirm("Opravdu začít nový prázdný dodací list? Neuložené změny v aktuálním listu se ztratí.")) {
+    return;
+  }
+  try { localStorage.removeItem(DRAFT_KEY); } catch(_){}
+  newDeliveryNote();
+}
+
+function loadDraftOrNew() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (d && typeof d === "object") {
+        const def = emptyNoteTemplate();
+        currentNote = {
+          ...def, ...d,
+          customer:{...def.customer, ...(d.customer||{})},
+          items:Array.isArray(d.items) ? d.items : []
+        };
+        fillEditorFromNote();
+        return;
+      }
+    }
+  } catch(_){}
+  newDeliveryNote();
 }
 
 function fillEditorFromNote() {
@@ -458,7 +534,7 @@ function fillEditorFromNote() {
   dlSpz.value = currentNote.spz; dlExpedoval.value = currentNote.expedoval;
   dlPrevzal.value = currentNote.prevzal; dlHandoverDate.value = currentNote.handoverDate;
   dlNote.value = currentNote.note; dlIncludeSupSig.checked = currentNote.includeSupplierSig !== false;
-  renderSupSigPreviews(); renderCustSigPreview(); renderNoteItems();
+  renderSupSigPreviews(); renderCustSigPreview(); renderNoteChips(); renderNoteItems();
 }
 
 function syncEditorToNote() {
@@ -470,6 +546,22 @@ function syncEditorToNote() {
   currentNote.spz = dlSpz.value.trim(); currentNote.expedoval = dlExpedoval.value.trim();
   currentNote.prevzal = dlPrevzal.value.trim(); currentNote.handoverDate = dlHandoverDate.value;
   currentNote.note = dlNote.value.trim(); currentNote.includeSupplierSig = dlIncludeSupSig.checked;
+}
+
+function renderNoteChips() {
+  const list = Array.isArray(db.settings.noteTemplates) ? db.settings.noteTemplates : [];
+  noteChips.innerHTML = list.map((t, idx) =>
+    `<button class="note-chip" type="button" data-idx="${idx}" onclick="applyNoteChip(this.dataset.idx)">+ ${esc(t)}</button>`
+  ).join("");
+}
+function applyNoteChip(idx) {
+  const list = Array.isArray(db.settings.noteTemplates) ? db.settings.noteTemplates : [];
+  const txt = list[Number(idx)];
+  if (!txt) return;
+  const cur = dlNote.value.trim();
+  if (!cur) dlNote.value = txt;
+  else if (!cur.toLowerCase().includes(txt.toLowerCase())) dlNote.value = `${cur}. ${txt}`;
+  saveDraft();
 }
 
 function renderSupSigPreviews() {
@@ -536,7 +628,10 @@ function renderNoteItems() {
     if (p) { baseTotal = round2(baseTotal+line); anyPriced = true; }
     return `<div class="item-row">
       <div class="item-top"><div class="item-name">${idx+1}. ${esc(it.name)}</div>
-        <button class="btn btn-danger btn-sm" type="button" onclick="removeNoteItem(${idx})">✕</button></div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button class="btn btn-outline btn-sm" type="button" onclick="openEditNoteItem(${idx})">✏️</button>
+          <button class="btn btn-danger btn-sm" type="button" onclick="removeNoteItem(${idx})">✕</button>
+        </div></div>
       <div class="item-controls">
         <div class="qty-box">
           <button type="button" onclick="changeQty(${idx},-${step})">−</button>
@@ -558,11 +653,40 @@ function renderNoteItems() {
 const changeQty = (i,d) => {
   const minVal = currentNote.items[i].unit === "hod" ? 0.5 : 0.1;
   currentNote.items[i].qty = Math.max(minVal, round2((Number(currentNote.items[i].qty)||0)+d));
-  renderNoteItems();
+  renderNoteItems(); saveDraft();
 };
-const changeQtyDirect = (i,v) => { const n = Number(String(v).replace(",",".")); if(!isNaN(n)&&n>=0) currentNote.items[i].qty = round2(n); renderNoteItems(); };
-const changeItemPrice = (i,v) => { const s = String(v).trim(); currentNote.items[i].price = s===""?"":Math.max(0,Number(s)||0); renderNoteItems(); };
-const removeNoteItem = i => { currentNote.items.splice(i,1); renderNoteItems(); };
+const changeQtyDirect = (i,v) => { const n = Number(String(v).replace(",",".")); if(!isNaN(n)&&n>=0) currentNote.items[i].qty = round2(n); renderNoteItems(); saveDraft(); };
+const changeItemPrice = (i,v) => { const s = String(v).trim().replace(",","."); currentNote.items[i].price = s===""?"":Math.max(0,Number(s)||0); renderNoteItems(); saveDraft(); };
+const removeNoteItem = i => { currentNote.items.splice(i,1); renderNoteItems(); saveDraft(); };
+
+function openEditNoteItem(idx) {
+  const it = currentNote.items[idx]; if(!it) return;
+  editItemIdx.value = idx;
+  editItemName.value = it.name || "";
+  editItemQty.value = it.qty ?? 1;
+  editItemUnit.value = it.unit || "ks";
+  editItemPrice.value = hasPrice(it.price) ? it.price : "";
+  openModal("modalEditNoteItem");
+}
+function appendSnToEditName() {
+  const v = editItemName.value.trim();
+  editItemName.value = v ? `${v} (S/N: )` : "S/N: ";
+  editItemName.focus();
+}
+function submitEditNoteItem() {
+  const idx = Number(editItemIdx.value);
+  const name = editItemName.value.trim();
+  if (!name) { alert("Zadejte název položky."); return; }
+  const pq = Number(String(editItemQty.value).replace(",","."));
+  const qty = (!isNaN(pq) && pq > 0) ? round2(pq) : 1;
+  const unit = editItemUnit.value;
+  const rp = editItemPrice.value.trim().replace(",",".");
+  const price = rp === "" ? "" : Math.max(0, Number(rp) || 0);
+  currentNote.items[idx] = { name, qty, unit, price };
+  renderNoteItems();
+  saveDraft();
+  closeModal("modalEditNoteItem");
+}
 
 function createSigPad(el, strokeW) {
   const ctx = el.getContext("2d"); let draw=false, has=false;
@@ -619,12 +743,14 @@ function clearCustModalSignature() { custSigPad.clear(); }
 function saveCustSignature() {
   currentNote.signature = custSigPad.exportPng();
   renderCustSigPreview();
+  saveDraft();
   closeModal("modalCustSig");
 }
 function clearSignature() {
   currentNote.signature = "";
   custSigPad.clear();
   renderCustSigPreview();
+  saveDraft();
 }
 
 function openSupSigModal() { openModal("modalSupSig"); setTimeout(()=>{ supSigPad.resize(); supSigPad.load(db.settings.supplierSignature||""); },40); }
@@ -640,6 +766,7 @@ window.onAresResult = str => {
   try {
     const r = JSON.parse(str); if(!r.ok){ alert(r.error||"Chyba ARES."); return; }
     custIco.value=r.ico||""; custName.value=r.name||""; custAddress.value=r.address||""; custDic.value=r.dic||"";
+    saveDraft();
   } catch(_){ alert("Chyba odpovědi ARES."); }
 };
 
@@ -670,6 +797,7 @@ function applyCustomer(c) {
   custIco.value = c.ico || ""; custName.value = c.name || "";
   custAddress.value = c.address || ""; custDic.value = c.dic || "";
   custEmail.value = c.email || "";
+  saveDraft();
 }
 
 function saveCurrentCustomer() {
@@ -714,14 +842,30 @@ function renderCustomersPicker() {
 function pickCustomerById(id) { const c=db.customers.find(x=>x.id===id); if(c) applyCustomer(c); closeModal("modalCustomers"); }
 function deleteCustomerById(id) { db.customers=db.customers.filter(x=>x.id!==id); persist(); renderCustomersPicker(); }
 
+function getSortedMaterials(q) {
+  const ql = (q||"").toLowerCase();
+  return db.materials
+    .filter(m => m.name.toLowerCase().includes(ql) || (m.code||"").toLowerCase().includes(ql))
+    .slice()
+    .sort((a,b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
+}
+
+function toggleMaterialFav(id) {
+  const m = db.materials.find(x => x.id === id);
+  if (!m) return;
+  m.fav = !m.fav;
+  persist();
+  renderMaterials();
+}
+
 function renderMaterials() {
-  const q = (matSearch.value||"").toLowerCase();
-  const list = db.materials.filter(m=>m.name.toLowerCase().includes(q)||(m.code||"").toLowerCase().includes(q));
+  const list = getSortedMaterials(matSearch.value);
   materialsList.innerHTML = list.length ? list.map(m=>`
-    <div class="list-card"><div class="list-card-main">
-      <div class="list-card-title">${esc(m.name)}</div>
+    <div class="list-card ${m.fav ? "fav-card" : ""}"><div class="list-card-main">
+      <div class="list-card-title">${m.fav ? "★ " : ""}${esc(m.name)}</div>
       <div class="list-card-sub">Jednotka: ${esc(m.unit)}${hasPrice(m.price)?" • "+fmtKc(m.price):""} ${m.code?"• "+esc(m.code):""}</div></div>
       <div class="list-card-actions">
+        <button class="btn btn-sm ${m.fav ? "btn-orange" : "btn-outline"}" data-id="${esc(m.id)}" onclick="toggleMaterialFav(this.dataset.id)" title="Oblíbené">${m.fav ? "★" : "☆"}</button>
         <button class="btn btn-outline btn-sm" data-id="${esc(m.id)}" onclick="openMaterialForm(this.dataset.id)">Upravit</button>
         <button class="btn btn-danger btn-sm" data-id="${esc(m.id)}" onclick="deleteMaterial(this.dataset.id)">✕</button>
       </div></div>`).join("") : `<p style="color:#64748b;">Žádný materiál nenalezen.</p>`;
@@ -737,25 +881,27 @@ function submitMaterialForm() {
   const id=matFormId.value, name=matFormName.value.trim(), unit=matFormUnit.value, rp=matFormPrice.value.trim(), code=matFormCode.value.trim();
   const price = rp===""?"":Math.max(0,Number(rp)||0);
   if(!name){ alert("Zadejte název."); return; }
-  if(id){ const i=db.materials.findIndex(x=>x.id===id); if(i>=0) db.materials[i]={id,name,unit,price,code}; }
-  else db.materials.unshift({id:"m_"+Date.now(),name,unit,price,code});
+  if(id){
+    const i=db.materials.findIndex(x=>x.id===id);
+    if(i>=0) db.materials[i]={...db.materials[i], id, name, unit, price, code};
+  }
+  else db.materials.unshift({id:"m_"+Date.now(),name,unit,price,code,fav:false});
   persist(); closeModal("modalMatForm"); renderMaterials();
 }
 function deleteMaterial(id) { if(!confirm("Opravdu smazat?")) return; db.materials=db.materials.filter(x=>x.id!==id); persist(); renderMaterials(); }
 function openMaterialPicker() { pickerSearch.value=""; renderPickerMaterials(); openModal("modalPicker"); }
 function renderPickerMaterials() {
-  const q = (pickerSearch.value||"").toLowerCase();
-  const list = db.materials.filter(m=>m.name.toLowerCase().includes(q)||(m.code||"").toLowerCase().includes(q));
+  const list = getSortedMaterials(pickerSearch.value);
   pickerList.innerHTML = list.map(m=>`
-    <div class="list-card" style="cursor:pointer;" data-id="${esc(m.id)}" onclick="pickMaterial(this.dataset.id)">
-      <div class="list-card-main"><div class="list-card-title">${esc(m.name)}</div>
+    <div class="list-card ${m.fav ? "fav-card" : ""}" style="cursor:pointer;" data-id="${esc(m.id)}" onclick="pickMaterial(this.dataset.id)">
+      <div class="list-card-main"><div class="list-card-title">${m.fav ? "★ " : ""}${esc(m.name)}</div>
         <div class="list-card-sub">Jednotka: ${esc(m.unit)}${hasPrice(m.price)?" • "+fmtKc(m.price):""}</div></div>
       <span class="btn btn-orange btn-sm">+ Přidat</span></div>`).join("") || `<p style="color:#64748b;">Nic nenalezeno.</p>`;
 }
 function pickMaterial(id) {
   const m = db.materials.find(x=>x.id===id); if(!m) return;
   currentNote.items.push({name:m.name,qty:1,unit:m.unit,price:hasPrice(m.price)?m.price:""});
-  renderNoteItems(); closeModal("modalPicker");
+  renderNoteItems(); saveDraft(); closeModal("modalPicker");
 }
 function openCustomItemModal() { customName.value=""; customQty.value="1"; customUnit.value="ks"; customPrice.value=""; customSaveToCatalog.checked=true; openModal("modalCustomItem"); }
 function submitCustomItem() {
@@ -767,9 +913,9 @@ function submitCustomItem() {
   if(!name){ alert("Zadejte název."); return; }
   currentNote.items.push({name,qty,unit,price});
   if(customSaveToCatalog.checked && !db.materials.some(m=>m.name.toLowerCase()===name.toLowerCase())) {
-    db.materials.unshift({id:"m_"+Date.now(),name,unit,price:"",code:""});
+    db.materials.unshift({id:"m_"+Date.now(),name,unit,price:"",code:"",fav:false});
   }
-  persist(); renderNoteItems(); closeModal("modalCustomItem");
+  persist(); renderNoteItems(); saveDraft(); closeModal("modalCustomItem");
 }
 
 function saveCurrentDeliveryNote(toast) {
@@ -777,7 +923,7 @@ function saveCurrentDeliveryNote(toast) {
   const idx = db.notes.findIndex(n=>n.id===currentNote.id);
   const copy = JSON.parse(JSON.stringify(currentNote));
   if (idx>=0) db.notes[idx]=copy; else db.notes.unshift(copy);
-  persist(); if(toast) alert("Dodací list uložen do historie.");
+  persist(); saveDraft(); if(toast) alert("Dodací list uložen do historie.");
 }
 function renderHistory() {
   const q = (histSearch.value||"").toLowerCase();
@@ -794,13 +940,32 @@ function renderHistory() {
       <div class="list-card-sub">${formatDateCz(n.date)} • ${(n.items||[]).length} položek</div></div>
       <div class="list-card-actions">
         <button class="btn btn-outline btn-sm" data-id="${esc(n.id)}" onclick="loadNoteFromHistory(this.dataset.id)">Otevřít</button>
+        <button class="btn btn-orange btn-sm" data-id="${esc(n.id)}" onclick="duplicateNoteFromHistory(this.dataset.id)">📋 Kopie</button>
         <button class="btn btn-danger btn-sm" data-id="${esc(n.id)}" onclick="deleteNoteFromHistory(this.dataset.id)">✕</button>
       </div></div>`;
   }).join("") : `<p style="color:#64748b;">Zatím žádné uložené dodací listy.</p>`;
 }
 function loadNoteFromHistory(id) {
   const f = db.notes.find(n=>n.id===id); if(!f) return;
-  currentNote = JSON.parse(JSON.stringify(f)); fillEditorFromNote();
+  currentNote = JSON.parse(JSON.stringify(f)); fillEditorFromNote(); saveDraft();
+  switchTab("editor", document.querySelector('[data-tab="editor"]'));
+}
+function duplicateNoteFromHistory(id) {
+  const f = db.notes.find(n=>n.id===id); if(!f) return;
+  syncEditorToNote();
+  if (currentNote.items.length > 0 && !confirm("Vytvořit kopii z historie? Aktuálně rozepsané položky v editoru budou nahrazeny.")) {
+    return;
+  }
+  const c = JSON.parse(JSON.stringify(f));
+  c.id = "dl_" + Date.now();
+  c.date = todayISO();
+  c.handoverDate = todayISO();
+  c.signature = "";
+  c.prevzal = "";
+  if (!c.expedoval) c.expedoval = db.settings.defaultExpedoval || "";
+  currentNote = c;
+  fillEditorFromNote();
+  saveDraft();
   switchTab("editor", document.querySelector('[data-tab="editor"]'));
 }
 function deleteNoteFromHistory(id) { if(!confirm("Smazat tento dodací list?")) return; db.notes=db.notes.filter(n=>n.id!==id); persist(); renderHistory(); }
@@ -811,15 +976,18 @@ function renderSettings() {
   setCompanyIco.value=s.companyIco||""; setCompanyDic.value=s.companyDic||"";
   setShowDic.checked=!!s.showDic; setCompanyContact.value=s.companyContact||"";
   setDefaultExpedoval.value=s.defaultExpedoval||"";
+  setNoteTemplates.value=(Array.isArray(s.noteTemplates)?s.noteTemplates:[]).join("\n");
   renderSupSigPreviews();
   renderLogoPreview();
   renderAutoBackupStatus();
 }
 function saveSettings() {
+  const tpl = setNoteTemplates.value.split("\n").map(x=>x.trim()).filter(Boolean);
   db.settings = {...db.settings, companyName:setCompanyName.value.trim(), companyAddress:setCompanyAddress.value.trim(),
     companyIco:setCompanyIco.value.trim(), companyDic:setCompanyDic.value.trim(), showDic:setShowDic.checked,
-    companyContact:setCompanyContact.value.trim(), defaultExpedoval:setDefaultExpedoval.value.trim()};
-  persist(); alert("Nastavení firmy uloženo.");
+    companyContact:setCompanyContact.value.trim(), defaultExpedoval:setDefaultExpedoval.value.trim(),
+    noteTemplates:tpl};
+  persist(); renderNoteChips(); alert("Nastavení firmy uloženo.");
 }
 
 function renderAutoBackupStatus(rawJson) {
@@ -922,6 +1090,7 @@ function applyImportedBackupText(raw) {
     renderMaterials();
     renderHistory();
     newDeliveryNote();
+    saveDraft();
     alert("Záloha byla úspěšně obnovena ze souboru.");
   } catch(_) {
     alert("Vybraný soubor není platná záloha aplikace.");
@@ -1061,7 +1230,11 @@ window.handleAndroidBack = () => {
   return false;
 };
 
-loadDatabase(); newDeliveryNote();
+const viewEditor = document.getElementById("view-editor");
+viewEditor.addEventListener("input", saveDraft);
+viewEditor.addEventListener("change", saveDraft);
+
+loadDatabase(); loadDraftOrNew();
 </script>
 </body>
-  </html>
+</html>
