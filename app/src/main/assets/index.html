@@ -83,8 +83,6 @@
   .dl-top-left { display:flex; align-items:center; gap:12px; }
   .dl-logo-img { max-height:38px; max-width:135px; object-fit:contain; }
   .dl-title { font-size:23px; font-weight:900; letter-spacing:.4px; }
-  .dl-num-wrap { display:flex; align-items:center; gap:8px; font-size:12px; font-style:italic; }
-  .dl-num-box { background:#efefef; padding:5px 12px; min-width:140px; font-style:normal; font-weight:700; font-size:14px; text-align:center; border:1.5px solid #000; }
   .dl-parties { display:grid; grid-template-columns:1fr 1fr; background:#fff; border:2px solid #000; border-radius:10px; overflow:hidden; margin-bottom:6px; }
   .dl-party { padding:8px 10px; min-height:100px; display:flex; flex-direction:column; justify-content:space-between; font-size:12px; }
   .dl-party:first-child { border-right:2px solid #000; }
@@ -133,10 +131,8 @@
 <section id="view-editor" class="view active">
   <div class="card">
     <div class="card-title"><span>Hlavička dodacího listu</span><button class="btn btn-outline btn-sm" onclick="newDeliveryNote()">+ Nový prázdný</button></div>
-    <div class="row-2">
-      <div><label>Číslo dodacího listu</label><input id="dlNumber" type="text" /></div>
-      <div><label>Datum vystavení</label><input id="dlDate" type="date" /></div>
-    </div>
+    <label>Datum vystavení</label>
+    <input id="dlDate" type="date" />
     <label>Číslo PCO (podle něj lze najít uloženého zákazníka)</label>
     <div class="row-inline">
       <input id="dlPco" type="text" placeholder="např. 1042" />
@@ -225,7 +221,7 @@
 <section id="view-history" class="view">
   <div class="card">
     <div class="card-title"><span>Uložené dodací listy</span></div>
-    <input id="histSearch" type="search" placeholder="Hledat podle čísla DL, PCO nebo odběratele..." oninput="renderHistory()" />
+    <input id="histSearch" type="search" placeholder="Hledat podle PCO, odběratele nebo data..." oninput="renderHistory()" />
     <div id="historyList"></div>
   </div>
 </section>
@@ -264,10 +260,7 @@
       <span>Zobrazovat DIČ dodavatele na formuláři</span>
     </label>
     <label>E-mail na formulář</label><input id="setCompanyContact" type="email" />
-    <div class="row-2">
-      <div><label>Výchozí „Expedoval“</label><input id="setDefaultExpedoval" type="text" /></div>
-      <div><label>Další pořadové číslo</label><input id="setNextSeq" type="number" min="1" /></div>
-    </div>
+    <label>Výchozí „Expedoval“</label><input id="setDefaultExpedoval" type="text" />
     <button class="btn btn-success btn-block" type="button" onclick="saveSettings()">Uložit nastavení firmy</button>
   </div>
 
@@ -384,7 +377,7 @@ function defaultData() {
       companyName:"SAFEGUARD SERVICE, a.s.", companyAddress:"Nádražní 316, 357 35 Chodov",
       companyIco:"25241303", companyDic:"CZ25241303", showDic:false,
       companyContact:"roman.bilsky@safeguard.cz",
-      defaultExpedoval:"", nextSeq:1, supplierSignature:"", companyLogo:""
+      defaultExpedoval:"", supplierSignature:"", companyLogo:""
     },
     materials: [
       {id:"m1",name:"Kabel SYKFY 4x2x0,5",unit:"m",price:"",code:"KAB-01"},
@@ -430,11 +423,9 @@ function loadDatabase() {
   }
 }
 
-const genNumber = seq => `DL-${new Date().getFullYear()}-${String(seq).padStart(3,"0")}`;
-
 function newDeliveryNote() {
   currentNote = {
-    id:"dl_"+Date.now(), number:genNumber(db.settings.nextSeq||1), date:todayISO(), pco:"",
+    id:"dl_"+Date.now(), date:todayISO(), pco:"",
     customer:{ico:"",name:"",address:"",dic:""}, items:[], spz:"",
     expedoval:db.settings.defaultExpedoval||"", prevzal:"", handoverDate:todayISO(),
     note:"", includeSupplierSig:true, signature:""
@@ -443,7 +434,7 @@ function newDeliveryNote() {
 }
 
 function fillEditorFromNote() {
-  dlNumber.value = currentNote.number; dlDate.value = currentNote.date;
+  dlDate.value = currentNote.date;
   dlPco.value = currentNote.pco || currentNote.orderNum || "";
   custIco.value = currentNote.customer.ico; custName.value = currentNote.customer.name;
   custAddress.value = currentNote.customer.address; custDic.value = currentNote.customer.dic;
@@ -454,7 +445,7 @@ function fillEditorFromNote() {
 }
 
 function syncEditorToNote() {
-  currentNote.number = dlNumber.value.trim(); currentNote.date = dlDate.value; currentNote.pco = dlPco.value.trim();
+  currentNote.date = dlDate.value; currentNote.pco = dlPco.value.trim();
   currentNote.customer = { ico:custIco.value.trim(), name:custName.value.trim(), address:custAddress.value.trim(), dic:custDic.value.trim() };
   currentNote.spz = dlSpz.value.trim(); currentNote.expedoval = dlExpedoval.value.trim();
   currentNote.prevzal = dlPrevzal.value.trim(); currentNote.handoverDate = dlHandoverDate.value;
@@ -752,21 +743,22 @@ function saveCurrentDeliveryNote(toast) {
   syncEditorToNote();
   const idx = db.notes.findIndex(n=>n.id===currentNote.id);
   const copy = JSON.parse(JSON.stringify(currentNote));
-  if (idx>=0) db.notes[idx]=copy; else { db.notes.unshift(copy); db.settings.nextSeq=(Number(db.settings.nextSeq)||1)+1; }
+  if (idx>=0) db.notes[idx]=copy; else db.notes.unshift(copy);
   persist(); if(toast) alert("Dodací list uložen do historie.");
 }
 function renderHistory() {
   const q = (histSearch.value||"").toLowerCase();
   const list = db.notes.filter(n =>
-    (n.number||"").toLowerCase().includes(q) ||
     (n.pco||n.orderNum||"").toLowerCase().includes(q) ||
-    (n.customer?.name||"").toLowerCase().includes(q)
+    (n.customer?.name||"").toLowerCase().includes(q) ||
+    formatDateCz(n.date).toLowerCase().includes(q)
   );
   historyList.innerHTML = list.length ? list.map(n=>{
-    const pcoTxt = (n.pco||n.orderNum) ? ` • PCO: ${esc(n.pco||n.orderNum)}` : "";
+    const pco = n.pco || n.orderNum || "";
+    const title = pco ? `PCO ${esc(pco)} — ${esc(n.customer?.name||"Bez odběratele")}` : esc(n.customer?.name||"Bez odběratele");
     return `<div class="list-card"><div class="list-card-main">
-      <div class="list-card-title">${esc(n.number)} — ${esc(n.customer?.name||"Bez odběratele")}</div>
-      <div class="list-card-sub">${formatDateCz(n.date)}${pcoTxt} • ${(n.items||[]).length} položek</div></div>
+      <div class="list-card-title">${title}</div>
+      <div class="list-card-sub">${formatDateCz(n.date)} • ${(n.items||[]).length} položek</div></div>
       <div class="list-card-actions">
         <button class="btn btn-outline btn-sm" data-id="${esc(n.id)}" onclick="loadNoteFromHistory(this.dataset.id)">Otevřít</button>
         <button class="btn btn-danger btn-sm" data-id="${esc(n.id)}" onclick="deleteNoteFromHistory(this.dataset.id)">✕</button>
@@ -785,15 +777,14 @@ function renderSettings() {
   setCompanyName.value=s.companyName||""; setCompanyAddress.value=s.companyAddress||"";
   setCompanyIco.value=s.companyIco||""; setCompanyDic.value=s.companyDic||"";
   setShowDic.checked=!!s.showDic; setCompanyContact.value=s.companyContact||"";
-  setDefaultExpedoval.value=s.defaultExpedoval||""; setNextSeq.value=s.nextSeq||1;
+  setDefaultExpedoval.value=s.defaultExpedoval||"";
   renderSupSigPreviews();
   renderLogoPreview();
 }
 function saveSettings() {
   db.settings = {...db.settings, companyName:setCompanyName.value.trim(), companyAddress:setCompanyAddress.value.trim(),
     companyIco:setCompanyIco.value.trim(), companyDic:setCompanyDic.value.trim(), showDic:setShowDic.checked,
-    companyContact:setCompanyContact.value.trim(), defaultExpedoval:setDefaultExpedoval.value.trim(),
-    nextSeq:Math.max(1,Number(setNextSeq.value)||1)};
+    companyContact:setCompanyContact.value.trim(), defaultExpedoval:setDefaultExpedoval.value.trim()};
   persist(); alert("Nastavení firmy uloženo.");
 }
 
@@ -893,7 +884,6 @@ function openPreview() {
   printArea.innerHTML = `
     <div class="dl-top">
       <div class="dl-top-left">${logoHtml}<span class="dl-title">DODACÍ LIST</span></div>
-      <div class="dl-num-wrap"><span>číslo:</span><div class="dl-num-box">${esc(n.number)}</div></div>
     </div>
     <div class="dl-parties">
       <div class="dl-party">
@@ -943,7 +933,13 @@ function openPreview() {
   previewOverlay.classList.add("open");
 }
 const closePreview = () => previewOverlay.classList.remove("open");
-const triggerPrint = () => { const j=(currentNote.number||"DL").replace(/[^a-zA-Z0-9._-]/g,"_"); if(window.AndroidApp&&AndroidApp.printDocument) AndroidApp.printDocument(j); else window.print(); };
+const triggerPrint = () => {
+  const p = (currentNote.pco || currentNote.orderNum || "").trim();
+  const c = (currentNote.customer?.name || "").trim();
+  const raw = p ? `DL_PCO_${p}` : (c ? `DL_${c}` : `DL_${currentNote.date || todayISO()}`);
+  const j = raw.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9._-]/g,"_");
+  if(window.AndroidApp&&AndroidApp.printDocument) AndroidApp.printDocument(j); else window.print();
+};
 function shareCurrentPdf() {
   saveCurrentDeliveryNote(false);
   if (window.AndroidApp && AndroidApp.sharePdf) {
