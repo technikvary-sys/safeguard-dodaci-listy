@@ -153,10 +153,9 @@
     <input id="custAddress" type="text" placeholder="Ulice, PSČ, Město" />
     <div class="row-2">
       <div><label>DIČ odběratele (volitelné)</label><input id="custDic" type="text" placeholder="CZ..." /></div>
-      <div style="display:flex;align-items:flex-end;padding-bottom:10px;">
-        <button class="btn btn-outline btn-block btn-sm" type="button" onclick="saveCurrentCustomer()">Uložit odběratele (vč. PCO)</button>
-      </div>
+      <div><label>E-mail odběratele (volitelné)</label><input id="custEmail" type="email" placeholder="např. info@firma.cz" /></div>
     </div>
+    <button class="btn btn-outline btn-block btn-sm" type="button" onclick="saveCurrentCustomer()">Uložit odběratele (vč. PCO a e-mailu)</button>
   </div>
 
   <div class="card">
@@ -369,7 +368,7 @@
 <div id="modalCustomers" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="modal-header"><h2>Uložení odběratelé</h2><button class="btn btn-outline btn-sm" onclick="closeModal('modalCustomers')">Zavřít</button></div>
-    <input id="custSearch" type="search" placeholder="Hledat podle čísla PCO, názvu nebo IČO..." oninput="renderCustomersPicker()" />
+    <input id="custSearch" type="search" placeholder="Hledat podle PCO, názvu, IČO nebo e-mailu..." oninput="renderCustomersPicker()" />
     <div id="customersList"></div>
   </div>
 </div>
@@ -443,7 +442,7 @@ function loadDatabase() {
 function newDeliveryNote() {
   currentNote = {
     id:"dl_"+Date.now(), date:todayISO(), pco:"",
-    customer:{ico:"",name:"",address:"",dic:""}, items:[], spz:"",
+    customer:{ico:"",name:"",address:"",dic:"",email:""}, items:[], spz:"",
     expedoval:db.settings.defaultExpedoval||"", prevzal:"", handoverDate:todayISO(),
     note:"", includeSupplierSig:true, signature:""
   };
@@ -453,8 +452,9 @@ function newDeliveryNote() {
 function fillEditorFromNote() {
   dlDate.value = currentNote.date;
   dlPco.value = currentNote.pco || currentNote.orderNum || "";
-  custIco.value = currentNote.customer.ico; custName.value = currentNote.customer.name;
-  custAddress.value = currentNote.customer.address; custDic.value = currentNote.customer.dic;
+  custIco.value = currentNote.customer.ico || ""; custName.value = currentNote.customer.name || "";
+  custAddress.value = currentNote.customer.address || ""; custDic.value = currentNote.customer.dic || "";
+  custEmail.value = currentNote.customer.email || "";
   dlSpz.value = currentNote.spz; dlExpedoval.value = currentNote.expedoval;
   dlPrevzal.value = currentNote.prevzal; dlHandoverDate.value = currentNote.handoverDate;
   dlNote.value = currentNote.note; dlIncludeSupSig.checked = currentNote.includeSupplierSig !== false;
@@ -463,7 +463,10 @@ function fillEditorFromNote() {
 
 function syncEditorToNote() {
   currentNote.date = dlDate.value; currentNote.pco = dlPco.value.trim();
-  currentNote.customer = { ico:custIco.value.trim(), name:custName.value.trim(), address:custAddress.value.trim(), dic:custDic.value.trim() };
+  currentNote.customer = {
+    ico:custIco.value.trim(), name:custName.value.trim(),
+    address:custAddress.value.trim(), dic:custDic.value.trim(), email:custEmail.value.trim()
+  };
   currentNote.spz = dlSpz.value.trim(); currentNote.expedoval = dlExpedoval.value.trim();
   currentNote.prevzal = dlPrevzal.value.trim(); currentNote.handoverDate = dlHandoverDate.value;
   currentNote.note = dlNote.value.trim(); currentNote.includeSupplierSig = dlIncludeSupSig.checked;
@@ -661,12 +664,16 @@ function applyCustomer(c) {
   if (c.pco) dlPco.value = c.pco;
   custIco.value = c.ico || ""; custName.value = c.name || "";
   custAddress.value = c.address || ""; custDic.value = c.dic || "";
+  custEmail.value = c.email || "";
 }
 
 function saveCurrentCustomer() {
   const name = custName.value.trim(); if(!name){ alert("Zadejte název odběratele."); return; }
   const pco = dlPco.value.trim();
-  const c = {id:"c_"+Date.now(), pco, ico:custIco.value.trim(), name, address:custAddress.value.trim(), dic:custDic.value.trim()};
+  const c = {
+    id:"c_"+Date.now(), pco, ico:custIco.value.trim(), name,
+    address:custAddress.value.trim(), dic:custDic.value.trim(), email:custEmail.value.trim()
+  };
   const idx = db.customers.findIndex(x =>
     (pco && (x.pco||"").toLowerCase()===pco.toLowerCase()) ||
     (c.ico && x.ico===c.ico) ||
@@ -687,13 +694,14 @@ function renderCustomersPicker() {
   const list = db.customers.filter(c =>
     (c.pco||"").toLowerCase().includes(q) ||
     (c.name||"").toLowerCase().includes(q) ||
-    (c.ico||"").toLowerCase().includes(q)
+    (c.ico||"").toLowerCase().includes(q) ||
+    (c.email||"").toLowerCase().includes(q)
   );
   customersList.innerHTML = list.length ? list.map(c=>`
     <div class="list-card">
       <div class="list-card-main" data-id="${esc(c.id)}" onclick="pickCustomerById(this.dataset.id)" style="cursor:pointer;">
         <div class="list-card-title">${c.pco ? `[PCO ${esc(c.pco)}] ` : ""}${esc(c.name)}</div>
-        <div class="list-card-sub">${esc(c.address)} ${c.ico?"• IČO: "+esc(c.ico):""}</div>
+        <div class="list-card-sub">${esc(c.address)}${c.ico?" • IČO: "+esc(c.ico):""}${c.email?" • "+esc(c.email):""}</div>
       </div>
       <button class="btn btn-danger btn-sm" data-id="${esc(c.id)}" onclick="deleteCustomerById(this.dataset.id)">Smazat</button>
     </div>`).join("") : `<p style="color:#64748b;">Žádní uložení odběratelé nenalezeni.</p>`;
@@ -939,6 +947,7 @@ function openPreview() {
 
   const dicSup = s.showDic&&s.companyDic ? `<br/>DIČ: ${esc(s.companyDic)}` : "";
   const dicCust = n.customer.dic ? `<br/>DIČ: ${esc(n.customer.dic)}` : "";
+  const custEmailHtml = n.customer.email ? `<div style="font-size:10.5px;margin-top:2px;">${esc(n.customer.email)}</div>` : "";
   const supSig = (n.includeSupplierSig!==false && s.supplierSignature) ? s.supplierSignature : "";
   const pcoVal = n.pco || n.orderNum || "";
   const logoHtml = s.companyLogo ? `<img class="dl-logo-img" src="${s.companyLogo}" alt="Logo"/>` : "";
@@ -953,7 +962,7 @@ function openPreview() {
         <div class="dl-party-ids">IČ: <strong>${esc(s.companyIco)}</strong>${dicSup}</div>
       </div>
       <div class="dl-party">
-        <div><div class="dl-party-lbl">Odběratel:</div><div class="dl-party-name">${esc(n.customer.name||"—")}</div><div>${esc(n.customer.address)}</div></div>
+        <div><div class="dl-party-lbl">Odběratel:</div><div class="dl-party-name">${esc(n.customer.name||"—")}</div><div>${esc(n.customer.address)}</div>${custEmailHtml}</div>
         <div class="dl-party-ids">${n.customer.ico?`IČ: <strong>${esc(n.customer.ico)}</strong>`:"IČ:"}${dicCust}</div>
       </div>
     </div>
