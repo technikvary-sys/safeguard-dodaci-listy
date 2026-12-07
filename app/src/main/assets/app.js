@@ -139,6 +139,9 @@ function handleCloudBadgeClick() {
 
 async function initFirebase() {
   updateCloudUi(navigator.onLine ? "signedout" : "offline", navigator.onLine ? "Připojuji se ke cloudu..." : "Bez připojení k internetu.");
+  if (!isAndroid) {
+    loadScript("https://cdn.jsdelivr.net/npm/fflate@0.8.3/umd/index.js").catch(()=>{});
+  }
   try {
     await loadScript("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js");
     await Promise.all([
@@ -846,7 +849,7 @@ const closePreview = () => previewOverlay.classList.remove("open");
 function buildNoteBaseName(n) {
   const p = (n.pco || n.orderNum || "").trim(), c = (n.customer?.name || "").trim(), d = (n.date || todayISO()).trim();
   const raw = (p && c) ? `DL_PCO_${p}_${c.slice(0,22)}` : (p ? `DL_PCO_${p}` : (c ? `DL_${c.slice(0,25)}` : `DL_${d}`));
-  return raw.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\/\\]/g,"-").replace(/[^a-zA-Z0-9._-]/g,"_").replace(/_+/g,"_").replace(/^_+|_+$/g,"") || "Dodaci_list";
+  return raw.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\/\\]/g,"-").replace(/[^a-zA-Z0-9._-]/g,"_").replace(/_+/g,"_").replace(/^[_.-]+|[_.-]+$/g,"") || "Dodaci_list";
 }
 const triggerPrint = () => { const j = buildNoteBaseName(previewNoteRef || currentNote); if(window.AndroidApp&&AndroidApp.printDocument) AndroidApp.printDocument(j); else window.print(); };
 function sharePreviewPdf() { const n = previewNoteRef || currentNote; if (window.AndroidApp && AndroidApp.sharePdf) AndroidApp.sharePdf(JSON.stringify({ note: n, settings: db.settings })); else window.print(); }
@@ -893,9 +896,9 @@ function downloadExcelWeb(note, settings) {
   custLines.push(cust.ico ? `IČ: ${cust.ico}` : "IČ:"); if (cust.dic) custLines.push(`DIČ: ${cust.dic}`);
 
   const items = Array.isArray(n.items) ? n.items : [], totalRows = Math.max(12, items.length), merges = [];
-  let rowsXml = "";
+  let rowsXml = "", sumTotal = 0;
   const strC = (r,st,v) => `<c r="${r}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
-  const empC = (r,st) => `<c r="${r}" s="${st}"/>`, numC = (r,st,v) => `<c r="${r}" s="${st}"><v>${v}</v></c>`, fmlC = (r,st,f) => `<c r="${r}" s="${st}"><f>${f}</f></c>`;
+  const empC = (r,st) => `<c r="${r}" s="${st}"/>`, numC = (r,st,v) => `<c r="${r}" s="${st}"><v>${v}</v></c>`;
 
   merges.push("A1:F1","A3:B3","C3:F3","A4:B4","C4:F4","A5:B5","C5:F5");
   rowsXml += `<row r="1" ht="26" customHeight="1">${strC("A1",1,"DODACÍ LIST")}${empC("B1",1)}${empC("C1",1)}${empC("D1",1)}${empC("E1",1)}${empC("F1",1)}</row><row r="2" ht="8" customHeight="1"/>`;
@@ -906,33 +909,47 @@ function downloadExcelWeb(note, settings) {
 
   const firstItemRow = 8;
   for (let i = 0; i < totalRows; i++) {
-    const r = firstItemRow + i, it = items[i];
+    const r = firstItemRow + i, it = items[i], fml = `IF(OR(C${r}=&quot;&quot;,E${r}=&quot;&quot;),&quot;&quot;,ROUND(C${r}*E${r},2))`;
     rowsXml += `<row r="${r}" ht="20" customHeight="1">`;
     if (it) {
-      const qty = Number(it.qty) || 0, qtyStr = Number.isInteger(qty) ? String(qty) : qty.toFixed(2);
-      rowsXml += numC(`A${r}`,5,String(i+1)) + strC(`B${r}`,4,it.name||"") + numC(`C${r}`,5,qtyStr) + strC(`D${r}`,5,it.unit||"") + (hasPrice(it.price)?numC(`E${r}`,6,Number(it.price).toFixed(2)):empC(`E${r}`,6));
-    } else rowsXml += empC(`A${r}`,5)+empC(`B${r}`,4)+empC(`C${r}`,5)+empC(`D${r}`,5)+empC(`E${r}`,6);
-    rowsXml += fmlC(`F${r}`, 6, `IF(OR(C${r}=&quot;&quot;,E${r}=&quot;&quot;),&quot;&quot;,ROUND(C${r}*E${r},2))`) + `</row>`;
+      const qty = Number(it.qty) || 0, qtyStr = Number.isInteger(qty) ? String(qty) : qty.toFixed(2), priced = hasPrice(it.price);
+      rowsXml += numC(`A${r}`,5,String(i+1)) + strC(`B${r}`,4,it.name||"") + numC(`C${r}`,5,qtyStr) + strC(`D${r}`,5,it.unit||"") + (priced?numC(`E${r}`,6,Number(it.price).toFixed(2)):empC(`E${r}`,6));
+      if (priced) {
+        const lt = round2(qty * Number(it.price)); sumTotal = round2(sumTotal + lt);
+        rowsXml += `<c r="F${r}" s="6"><f>${fml}</f><v>${lt.toFixed(2)}</v></c>`;
+      } else rowsXml += `<c r="F${r}" s="6" t="str"><f>${fml}</f><v/></c>`;
+    } else {
+      rowsXml += empC(`A${r}`,5)+empC(`B${r}`,4)+empC(`C${r}`,5)+empC(`D${r}`,5)+empC(`E${r}`,6)+`<c r="F${r}" s="6" t="str"><f>${fml}</f><v/></c>`;
+    }
+    rowsXml += `</row>`;
   }
 
   const lastItemRow = firstItemRow + totalRows - 1, totalRow = lastItemRow + 1, noteRow = totalRow + 1, h1 = noteRow + 1, h2 = noteRow + 2, sigR = noteRow + 3;
   merges.push(`A${totalRow}:E${totalRow}`,`A${noteRow}:F${noteRow}`,`A${h1}:B${h1}`,`C${h1}:F${h1}`,`A${h2}:B${h2}`,`C${h2}:F${h2}`,`A${sigR}:B${sigR}`,`C${sigR}:F${sigR}`);
-  rowsXml += `<row r="${totalRow}" ht="24" customHeight="1">${strC("A"+totalRow,11,"CELKEM BEZ DPH")}${empC("B"+totalRow,11)}${empC("C"+totalRow,11)}${empC("D"+totalRow,11)}${empC("E"+totalRow,11)}${fmlC("F"+totalRow,7,"SUM(F"+firstItemRow+":F"+lastItemRow+")")}</row>`;
+  rowsXml += `<row r="${totalRow}" ht="24" customHeight="1">${strC("A"+totalRow,11,"CELKEM BEZ DPH")}${empC("B"+totalRow,11)}${empC("C"+totalRow,11)}${empC("D"+totalRow,11)}${empC("E"+totalRow,11)}<c r="F${totalRow}" s="7"><f>SUM(F${firstItemRow}:F${lastItemRow})</f><v>${sumTotal.toFixed(2)}</v></c></row>`;
   rowsXml += `<row r="${noteRow}" ht="28" customHeight="1">${strC("A"+noteRow,10,"Poznámka: "+(n.note||""))}${empC("B"+noteRow,10)}${empC("C"+noteRow,10)}${empC("D"+noteRow,10)}${empC("E"+noteRow,10)}${empC("F"+noteRow,10)}</row>`;
   rowsXml += `<row r="${h1}" ht="22" customHeight="1">${strC("A"+h1,4,"SPZ vozidla: "+(n.spz||""))}${empC("B"+h1,4)}${strC("C"+h1,4,"Převzal: "+(n.prevzal||""))}${empC("D"+h1,4)}${empC("E"+h1,4)}${empC("F"+h1,4)}</row>`;
   rowsXml += `<row r="${h2}" ht="22" customHeight="1">${strC("A"+h2,4,"Expedoval: "+(n.expedoval||""))}${empC("B"+h2,4)}${strC("C"+h2,4,"Datum předání: "+formatDateCz(n.handoverDate||""))}${empC("D"+h2,4)}${empC("E"+h2,4)}${empC("F"+h2,4)}</row>`;
   rowsXml += `<row r="${sigR}" ht="52" customHeight="1">${strC("A"+sigR,10,"Podpis dodavatele:")}${empC("B"+sigR,10)}${strC("C"+sigR,10,"Podpis odběratele:")}${empC("D"+sigR,10)}${empC("E"+sigR,10)}${empC("F"+sigR,10)}</row>`;
 
-  const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols><col min="1" max="1" width="6" customWidth="1"/><col min="2" max="2" width="40" customWidth="1"/><col min="3" max="3" width="9" customWidth="1"/><col min="4" max="4" width="8" customWidth="1"/><col min="5" max="5" width="16" customWidth="1"/><col min="6" max="6" width="17" customWidth="1"/></cols><sheetData>${rowsXml}</sheetData><mergeCells count="${merges.length}">${merges.map(r=>`<mergeCell ref="${r}"/>`).join("")}</mergeCells><pageMargins left="0.35" right="0.35" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" scale="68" orientation="landscape"/></worksheet>`;
+  const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:F${sigR}"/><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols><col min="1" max="1" width="6" customWidth="1"/><col min="2" max="2" width="40" customWidth="1"/><col min="3" max="3" width="9" customWidth="1"/><col min="4" max="4" width="8" customWidth="1"/><col min="5" max="5" width="16" customWidth="1"/><col min="6" max="6" width="17" customWidth="1"/></cols><sheetData>${rowsXml}</sheetData><mergeCells count="${merges.length}">${merges.map(r=>`<mergeCell ref="${r}"/>`).join("")}</mergeCells><pageMargins left="0.35" right="0.35" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" scale="68" orientation="landscape"/></worksheet>`;
   const files = [
     { name:"[Content_Types].xml", content:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
     { name:"_rels/.rels", content:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-    { name:"xl/workbook.xml", content:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Dodací list" sheetId="1" r:id="rId1"/></sheets></workbook>` },
+    { name:"xl/workbook.xml", content:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="Dodací list" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="124519" fullCalcOnLoad="1"/></workbook>` },
     { name:"xl/_rels/workbook.xml.rels", content:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
-    { name:"xl/styles.xml", content:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00&quot; Kč&quot;"/></numFmts><fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="15"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6E6E6"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="12"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf><xf numFmtId="164" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` },
+    { name:"xl/styles.xml", content:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;Kč&quot;"/></numFmts><fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="15"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6E6E6"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="12"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf><xf numFmtId="164" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` },
     { name:"xl/worksheets/sheet1.xml", content:sheetXml }
   ];
-  const blob = new Blob([makeZipStore(files)], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  let zipBytes;
+  if (window.fflate && fflate.zipSync && fflate.strToU8) {
+    const zObj = {};
+    for (const f of files) zObj[f.name] = fflate.strToU8(f.content);
+    zipBytes = fflate.zipSync(zObj, { level: 6 });
+  } else {
+    zipBytes = makeZipStore(files);
+  }
+  const blob = new Blob([zipBytes], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   const url = URL.createObjectURL(blob), a = document.createElement("a");
   a.href = url; a.download = buildNoteBaseName(n) + ".xlsx"; document.body.appendChild(a); a.click();
   setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
