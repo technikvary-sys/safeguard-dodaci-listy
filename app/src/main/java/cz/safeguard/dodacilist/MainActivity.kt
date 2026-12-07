@@ -543,12 +543,14 @@ class MainActivity : AppCompatActivity() {
         val cust = note.optJSONObject("customer") ?: JSONObject()
         val custName = cust.optString("name", "").ifBlank { "—" }
         val custAddr = cust.optString("address", "")
+        val custEmail = cust.optString("email", "")
         val custIco = cust.optString("ico", "")
         val custDic = cust.optString("dic", "")
 
         val custBlock = buildString {
             append(custName)
             if (custAddr.isNotBlank()) append("\n$custAddr")
+            if (custEmail.isNotBlank()) append("\n$custEmail")
             append(if (custIco.isNotBlank()) "\nIČ: $custIco" else "\nIČ:")
             if (custDic.isNotBlank()) append("\nDIČ: $custDic")
         }
@@ -594,7 +596,7 @@ class MainActivity : AppCompatActivity() {
 
         merges.add("A4:B4")
         merges.add("C4:F4")
-        rowsXml.append("""<row r="4" ht="74" customHeight="1">""")
+        rowsXml.append("""<row r="4" ht="78" customHeight="1">""")
         rowsXml.append(strCell("A4", 10, supBlock))
         rowsXml.append(emptyCell("B4", 10))
         rowsXml.append(strCell("C4", 10, custBlock))
@@ -907,6 +909,7 @@ class MainActivity : AppCompatActivity() {
             val cust = note.optJSONObject("customer") ?: JSONObject()
             val custName = cust.optString("name", "").ifBlank { "—" }
             val custAddr = cust.optString("address", "")
+            val custEmail = cust.optString("email", "")
             val custIco = cust.optString("ico", "")
             val custDic = cust.optString("dic", "")
 
@@ -921,6 +924,7 @@ class MainActivity : AppCompatActivity() {
 
             val custNameLay = makeLayout(custName, tpBold(10.5f), partyTextW)
             val custAddrLay = makeLayout(custAddr, tpRegular(9f), partyTextW)
+            val custEmailLay = if (custEmail.isNotBlank()) makeLayout(custEmail, tpRegular(8f), partyTextW) else null
             val custIdText = buildString {
                 append(if (custIco.isNotBlank()) "IČ: $custIco" else "IČ:")
                 if (custDic.isNotBlank()) append("\nDIČ: $custDic")
@@ -928,8 +932,8 @@ class MainActivity : AppCompatActivity() {
             val custIdLay = makeLayout(custIdText, tpRegular(9f), partyTextW)
 
             val leftContentH = 14f + supNameLay.height + supAddrLay.height + (supContactLay?.height ?: 0) + 12f + supIdLay.height
-            val rightContentH = 14f + custNameLay.height + custAddrLay.height + 12f + custIdLay.height
-            val partiesH = max(86f, max(leftContentH, rightContentH) + pad * 2)
+            val rightContentH = 14f + custNameLay.height + custAddrLay.height + (custEmailLay?.height ?: 0) + 12f + custIdLay.height
+            val partiesH = max(88f, max(leftContentH, rightContentH) + pad * 2)
 
             val partiesRect = RectF(left, y, right, y + partiesH)
             canvas.drawRoundRect(partiesRect, 7f, 7f, fillWhite)
@@ -948,7 +952,8 @@ class MainActivity : AppCompatActivity() {
             canvas.drawText("ODBĚRATEL:", left + halfW + pad, py + 8f, tpBold(8.5f))
             py += 12f
             drawLayout(canvas, custNameLay, left + halfW + pad, py); py += custNameLay.height + 2f
-            drawLayout(canvas, custAddrLay, left + halfW + pad, py)
+            drawLayout(canvas, custAddrLay, left + halfW + pad, py); py += custAddrLay.height + 2f
+            if (custEmailLay != null) drawLayout(canvas, custEmailLay, left + halfW + pad, py)
             drawLayout(canvas, custIdLay, left + halfW + pad, y + partiesH - pad - custIdLay.height)
 
             y += partiesH + 6f
