@@ -265,7 +265,24 @@
   </div>
 
   <div class="card">
-    <div class="card-title"><span>Záloha dat do souboru (.json)</span></div>
+    <div class="card-title"><span>Automatická denní záloha do složky</span></div>
+    <div id="autoBackupInfo" style="font-size:13px;color:#475569;margin-bottom:10px;line-height:1.5;">
+      Složka: <strong>Zatím nevybrána</strong><br/>
+      Poslední záloha: —
+    </div>
+    <button class="btn btn-orange btn-block" style="margin-bottom:10px;" type="button" onclick="chooseAutoBackupFolder()">📁 Vybrat složku v telefonu</button>
+    <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer;">
+      <input id="autoBackupEnabled" type="checkbox" style="width:auto;margin:0;" onchange="saveAutoBackupPrefs()" />
+      <span>Automaticky zálohovat v noci a po uložení (uchová 14 dní)</span>
+    </label>
+    <div class="row-2" style="align-items:end;">
+      <div><label>Čas noční zálohy</label><input id="autoBackupTime" type="time" value="02:00" onchange="saveAutoBackupPrefs()" /></div>
+      <div style="padding-bottom:10px;"><button class="btn btn-outline btn-block" type="button" onclick="runAutoBackupNow()">🔄 Zálohovat teď</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Ruční záloha dat (.json)</span></div>
     <button class="btn btn-primary btn-block" style="margin-bottom:8px;" type="button" onclick="saveBackupFile()">💾 Uložit zálohu jako soubor (.json)</button>
     <button class="btn btn-outline btn-block" style="margin-bottom:8px;" type="button" onclick="shareBackupFile()">📤 Sdílet soubor zálohy</button>
     <button class="btn btn-orange btn-block" type="button" onclick="triggerImportBackupFile()">📂 Obnovit ze souboru (.json)</button>
@@ -780,12 +797,57 @@ function renderSettings() {
   setDefaultExpedoval.value=s.defaultExpedoval||"";
   renderSupSigPreviews();
   renderLogoPreview();
+  renderAutoBackupStatus();
 }
 function saveSettings() {
   db.settings = {...db.settings, companyName:setCompanyName.value.trim(), companyAddress:setCompanyAddress.value.trim(),
     companyIco:setCompanyIco.value.trim(), companyDic:setCompanyDic.value.trim(), showDic:setShowDic.checked,
     companyContact:setCompanyContact.value.trim(), defaultExpedoval:setDefaultExpedoval.value.trim()};
   persist(); alert("Nastavení firmy uloženo.");
+}
+
+function renderAutoBackupStatus(rawJson) {
+  if (!window.AndroidApp || !AndroidApp.getAutoBackupStatus) {
+    autoBackupInfo.innerHTML = `<span style="color:#64748b;">Automatická záloha do složky je dostupná v aplikaci Android.</span>`;
+    return;
+  }
+  try {
+    const st = JSON.parse(rawJson || AndroidApp.getAutoBackupStatus());
+    autoBackupEnabled.checked = st.enabled !== false;
+    const hh = String(st.hour ?? 2).padStart(2, "0");
+    const mm = String(st.minute ?? 0).padStart(2, "0");
+    autoBackupTime.value = `${hh}:${mm}`;
+    const folderTxt = st.hasFolder ? esc(st.folderName || "Vybraná složka") : "Zatím nevybrána";
+    const lastTxt = st.lastTimeText ? `${esc(st.lastTimeText)} (${esc(st.lastStatus)})` : esc(st.lastStatus || "—");
+    autoBackupInfo.innerHTML = `Složka: <strong>${folderTxt}</strong><br/>Poslední záloha: <strong>${lastTxt}</strong>`;
+  } catch(_) {}
+}
+window.onAutoBackupUpdated = function(jsonStr) {
+  renderAutoBackupStatus(jsonStr);
+};
+function chooseAutoBackupFolder() {
+  persist();
+  if (window.AndroidApp && AndroidApp.chooseAutoBackupFolder) {
+    AndroidApp.chooseAutoBackupFolder();
+  } else {
+    alert("Výběr složky je dostupný v aplikaci Android.");
+  }
+}
+function saveAutoBackupPrefs() {
+  if (!window.AndroidApp || !AndroidApp.setAutoBackupSettings) return;
+  const parts = (autoBackupTime.value || "02:00").split(":");
+  const ph = Number(parts[0]), pm = Number(parts[1]);
+  const h = Math.min(23, Math.max(0, isNaN(ph) ? 2 : ph));
+  const m = Math.min(59, Math.max(0, isNaN(pm) ? 0 : pm));
+  AndroidApp.setAutoBackupSettings(autoBackupEnabled.checked, h, m);
+}
+function runAutoBackupNow() {
+  persist();
+  if (window.AndroidApp && AndroidApp.runAutoBackupNow) {
+    AndroidApp.runAutoBackupNow();
+  } else {
+    alert("Dostupné pouze v aplikaci Android.");
+  }
 }
 
 function saveBackupFile() {
