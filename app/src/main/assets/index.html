@@ -350,7 +350,7 @@
     <div class="modal-header"><h2>Přidat vlastní položku</h2><button class="btn btn-outline btn-sm" onclick="closeModal('modalCustomItem')">Zavřít</button></div>
     <label>Druh dodávky (název položky)</label><input id="customName" type="text" placeholder="např. Montážní práce" />
     <div class="row-2">
-      <div><label>Počet</label><input id="customQty" type="number" step="0.01" inputmode="decimal" value="1" /></div>
+      <div><label>Počet (u hodin lze např. 0.5)</label><input id="customQty" type="text" inputmode="decimal" value="1" /></div>
       <div><label>Jednotka</label>
         <select id="customUnit"><option value="ks">ks</option><option value="m">m</option><option value="hod">hod</option><option value="bal">bal</option><option value="kpl">kpl</option><option value="km">km</option></select>
       </div>
@@ -532,16 +532,17 @@ function renderNoteItems() {
   let baseTotal = 0, anyPriced = false;
   dlItemsContainer.innerHTML = currentNote.items.map((it, idx) => {
     const p = hasPrice(it.price), line = p ? round2((Number(it.qty)||0)*Number(it.price)) : 0;
+    const step = it.unit === "hod" ? 0.5 : 1;
     if (p) { baseTotal = round2(baseTotal+line); anyPriced = true; }
     return `<div class="item-row">
       <div class="item-top"><div class="item-name">${idx+1}. ${esc(it.name)}</div>
         <button class="btn btn-danger btn-sm" type="button" onclick="removeNoteItem(${idx})">✕</button></div>
       <div class="item-controls">
         <div class="qty-box">
-          <button type="button" onclick="changeQty(${idx},-1)">−</button>
+          <button type="button" onclick="changeQty(${idx},-${step})">−</button>
           <input class="qty-input" type="number" step="any" min="0" value="${it.qty}" onchange="changeQtyDirect(${idx},this.value)"/>
           <span class="qty-unit">${esc(it.unit)}</span>
-          <button type="button" onclick="changeQty(${idx},1)">+</button>
+          <button type="button" onclick="changeQty(${idx},${step})">+</button>
         </div>
         <div class="price-opt-wrap">
           <input class="price-opt-input" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Cena/j. (volit.)" value="${p?it.price:""}" onchange="changeItemPrice(${idx},this.value)"/>
@@ -554,7 +555,11 @@ function renderNoteItems() {
   dlTotalText.textContent = anyPriced ? `Bez DPH: ${fmtKc(baseTotal)}` : "Ceny nevyplněny";
 }
 
-const changeQty = (i,d) => { currentNote.items[i].qty = Math.max(.1, round2((Number(currentNote.items[i].qty)||0)+d)); renderNoteItems(); };
+const changeQty = (i,d) => {
+  const minVal = currentNote.items[i].unit === "hod" ? 0.5 : 0.1;
+  currentNote.items[i].qty = Math.max(minVal, round2((Number(currentNote.items[i].qty)||0)+d));
+  renderNoteItems();
+};
 const changeQtyDirect = (i,v) => { const n = Number(String(v).replace(",",".")); if(!isNaN(n)&&n>=0) currentNote.items[i].qty = round2(n); renderNoteItems(); };
 const changeItemPrice = (i,v) => { const s = String(v).trim(); currentNote.items[i].price = s===""?"":Math.max(0,Number(s)||0); renderNoteItems(); };
 const removeNoteItem = i => { currentNote.items.splice(i,1); renderNoteItems(); };
@@ -754,8 +759,11 @@ function pickMaterial(id) {
 }
 function openCustomItemModal() { customName.value=""; customQty.value="1"; customUnit.value="ks"; customPrice.value=""; customSaveToCatalog.checked=true; openModal("modalCustomItem"); }
 function submitCustomItem() {
-  const name=customName.value.trim(), qty=Number(customQty.value)||1, unit=customUnit.value, rp=customPrice.value.trim();
-  const price = rp===""?"":Math.max(0,Number(rp)||0);
+  const name=customName.value.trim();
+  const parsedQty = Number(String(customQty.value).replace(",","."));
+  const qty = (!isNaN(parsedQty) && parsedQty > 0) ? round2(parsedQty) : 1;
+  const unit=customUnit.value, rp=customPrice.value.trim();
+  const price = rp===""?"":Math.max(0,Number(String(rp).replace(",","."))||0);
   if(!name){ alert("Zadejte název."); return; }
   currentNote.items.push({name,qty,unit,price});
   if(customSaveToCatalog.checked && !db.materials.some(m=>m.name.toLowerCase()===name.toLowerCase())) {
@@ -1056,4 +1064,4 @@ window.handleAndroidBack = () => {
 loadDatabase(); newDeliveryNote();
 </script>
 </body>
-</html>
+  </html>
