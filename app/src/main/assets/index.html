@@ -11,10 +11,14 @@
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; background:var(--bg); color:var(--dark); padding-bottom:76px; }
-  .topbar { position:sticky; top:0; z-index:20; background:var(--dark); color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; box-shadow:0 2px 6px rgba(0,0,0,.18); }
+  .topbar { position:sticky; top:0; z-index:20; background:var(--dark); color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; box-shadow:0 2px 6px rgba(0,0,0,.18); gap:8px; }
   .topbar h1 { margin:0; font-size:17px; font-weight:700; }
   .topbar small { display:block; font-size:11px; color:#f8c67d; }
+  .top-badges { display:flex; align-items:center; gap:6px; flex-shrink:0; }
   .badge-nodph { background:var(--orange); color:#000; font-size:11px; font-weight:800; padding:4px 8px; border-radius:6px; }
+  .badge-cloud { border:1px solid #475569; background:#334155; color:#fff; font-size:11px; font-weight:700; padding:4px 8px; border-radius:6px; cursor:pointer; font-family:inherit; }
+  .badge-cloud.online { background:#14532d; border-color:#22c55e; color:#dcfce7; }
+  .badge-cloud.offline { background:#7c2d12; border-color:#f97316; color:#ffedd5; }
   .view { display:none; padding:12px; max-width:900px; margin:0 auto; }
   .view.active { display:block; }
   .card { background:var(--card); border-radius:12px; padding:14px; margin-bottom:12px; border:1px solid #e2e8f0; box-shadow:0 1px 3px rgba(0,0,0,.05); }
@@ -35,6 +39,13 @@
   .btn-sm { padding:7px 10px; font-size:12px; }
   .btn-xs { padding:5px 8px; font-size:12px; }
   .btn-block { width:100%; }
+
+  #loginGate { display:none; position:fixed; inset:0; background:var(--bg); z-index:200; align-items:center; justify-content:center; padding:16px; }
+  #loginGate.open { display:flex; }
+  .login-box { background:#fff; width:100%; max-width:400px; border-radius:16px; padding:22px 18px; border:1px solid #cbd5e1; box-shadow:0 10px 30px rgba(0,0,0,.12); }
+  .login-box h2 { margin:0 0 4px 0; font-size:20px; color:var(--dark); }
+  .login-box p { margin:0 0 16px 0; font-size:13px; color:var(--muted); }
+  .login-err { color:var(--danger); font-size:13px; font-weight:600; margin-bottom:10px; display:none; }
 
   .item-row { background:#fffaf2; border:1px solid #f3d5a8; border-radius:10px; padding:10px; margin-bottom:8px; }
   .item-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px; }
@@ -93,7 +104,6 @@
   .preview-toolbar { background:var(--dark); color:#fff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .preview-scroll { flex:1; overflow:auto; padding:14px; display:flex; justify-content:center; align-items:flex-start; }
 
-  /* CERNOBILY TISKOVY FORMULAR */
   .dl-sheet { width:210mm; min-height:280mm; background:#fff; padding:10mm 11mm; color:#000; font-family:Arial,Helvetica,sans-serif; box-shadow:0 6px 24px rgba(0,0,0,.35); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   .dl-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:10px; }
   .dl-top-left { display:flex; align-items:center; gap:12px; }
@@ -130,7 +140,8 @@
   @media print {
     @page { size:A4 portrait; margin:0; }
     body { margin:0; padding:0; background:#fff; }
-    .topbar,.view,.bottom-nav,.modal-backdrop,.preview-toolbar { display:none!important; }
+    .topbar,.view,.bottom-nav,.modal-backdrop,.preview-toolbar,#loginGate { display:none!important; }
+    #appShell { display:block!important; }
     #previewOverlay { display:block!important; position:static!important; background:#fff!important; }
     .preview-scroll { padding:0!important; overflow:visible!important; }
     .dl-sheet { box-shadow:none!important; width:100%!important; min-height:auto!important; padding:10mm!important; }
@@ -139,9 +150,26 @@
 </head>
 <body>
 
+<div id="loginGate">
+  <div class="login-box">
+    <h2>SAFEGUARD SERVICE, a.s.</h2>
+    <p>Přihlášení k firemním dodacím listům</p>
+    <div id="loginGateErr" class="login-err"></div>
+    <label>E-mail</label>
+    <input id="gateEmail" type="email" autocomplete="email" placeholder="vas@email.cz" />
+    <label>Heslo</label>
+    <input id="gatePass" type="password" autocomplete="current-password" placeholder="••••••" />
+    <button class="btn btn-primary btn-block" type="button" onclick="loginFromGate()">Přihlásit se</button>
+  </div>
+</div>
+
+<div id="appShell">
 <header class="topbar">
   <div><h1>SAFEGUARD SERVICE, a.s.</h1><small>IČO: 25241303 • Dodací listy</small></div>
-  <span class="badge-nodph">BEZ DPH</span>
+  <div class="top-badges">
+    <button id="cloudBadge" class="badge-cloud" type="button" onclick="handleCloudBadgeClick()">☁️ ...</button>
+    <span class="badge-nodph">BEZ DPH</span>
+  </div>
 </header>
 
 <section id="view-editor" class="view active">
@@ -222,7 +250,7 @@
   </div>
   <div class="row-2" style="margin-bottom:18px;">
     <button class="btn btn-orange" type="button" onclick="shareCurrentPdf()">📤 Sdílet PDF</button>
-    <button class="btn btn-outline" style="border-color:#16a34a;color:#15803d;" type="button" onclick="shareCurrentExcel()">📊 Sdílet Excel</button>
+    <button class="btn btn-outline" style="border-color:#16a34a;color:#15803d;" type="button" onclick="shareCurrentExcel()">📊 Excel (.xlsx)</button>
   </div>
 </section>
 
@@ -245,6 +273,24 @@
 </section>
 
 <section id="view-settings" class="view">
+  <div class="card">
+    <div class="card-title"><span>☁️ Cloud synchronizace (Firebase)</span></div>
+    <div id="cloudStatusBox" style="font-size:13px;color:#475569;margin-bottom:10px;line-height:1.5;">
+      Načítám stav cloudu...
+    </div>
+    <div id="cloudLoginBox" style="display:none;">
+      <div id="cloudLoginErr" class="login-err"></div>
+      <label>E-mail (účet z Firebase)</label>
+      <input id="cloudEmail" type="email" autocomplete="email" placeholder="vas@email.cz" />
+      <label>Heslo</label>
+      <input id="cloudPass" type="password" autocomplete="current-password" placeholder="••••••" />
+      <button class="btn btn-primary btn-block" type="button" onclick="loginFromSettings()">☁️ Přihlásit se do cloudu</button>
+    </div>
+    <div id="cloudLoggedBox" style="display:none;">
+      <button class="btn btn-danger btn-block" type="button" onclick="logoutFirebase()">Odhlásit se z cloudu</button>
+    </div>
+  </div>
+
   <div class="card">
     <div class="card-title"><span>Logo firmy (na dodací list / PDF)</span></div>
     <div class="sup-sig-preview">
@@ -284,7 +330,7 @@
     <button class="btn btn-success btn-block" type="button" onclick="saveSettings()">Uložit nastavení firmy</button>
   </div>
 
-  <div class="card">
+  <div id="autoBackupCard" class="card">
     <div class="card-title"><span>Automatická denní záloha do složky</span></div>
     <div id="autoBackupInfo" style="font-size:13px;color:#475569;margin-bottom:10px;line-height:1.5;">
       Složka: <strong>Zatím nevybrána</strong><br/>
@@ -419,1020 +465,15 @@
   <div class="preview-toolbar">
     <button class="btn btn-outline btn-sm" style="color:#fff;border-color:#94a3b8;background:transparent;" onclick="closePreview()">← Zpět</button>
     <div style="display:flex;gap:6px;">
-      <button class="btn btn-outline btn-sm" style="color:#fff;border-color:#94a3b8;background:transparent;" onclick="triggerPrint()">🖨️ Tisk</button>
-      <button class="btn btn-orange btn-sm" onclick="shareCurrentPdf()">📤 PDF</button>
-      <button class="btn btn-success btn-sm" onclick="shareCurrentExcel()">📊 Excel</button>
+      <button class="btn btn-outline btn-sm" style="color:#fff;border-color:#94a3b8;background:transparent;" onclick="triggerPrint()">🖨️ Tisk / PDF</button>
+      <button class="btn btn-orange btn-sm" onclick="sharePreviewPdf()">📤 Sdílet PDF</button>
+      <button class="btn btn-success btn-sm" onclick="sharePreviewExcel()">📊 Excel</button>
     </div>
   </div>
   <div class="preview-scroll"><div id="printArea" class="dl-sheet"></div></div>
 </div>
+</div>
 
-<script>
-const STORAGE_KEY = "safeguard_dl_app_v4";
-const DRAFT_KEY = "safeguard_dl_draft_v1";
-const MONTH_NAMES = ["Leden","Únor","Březen","Duben","Květen","Červen","Červenec","Srpen","Září","Říjen","Listopad","Prosinec"];
-let expandedHistMonths = new Set();
-
-function defaultData() {
-  return {
-    settings: {
-      companyName:"SAFEGUARD SERVICE, a.s.", companyAddress:"Nádražní 316, 357 35 Chodov",
-      companyIco:"25241303", companyDic:"CZ25241303", showDic:false,
-      companyContact:"roman.bilsky@safeguard.cz",
-      defaultExpedoval:"", supplierSignature:"", companyLogo:"",
-      noteTemplates:[
-        "Pravidelná kontrola a servis EZS",
-        "Výměna záložního akumulátoru",
-        "Předáno zákazníkovi bez závad, zaškolena obsluha",
-        "Servisní výjezd"
-      ]
-    },
-    materials: [
-      {id:"m1",name:"Kabel SYKFY 4x2x0,5",unit:"m",price:"",code:"KAB-01",fav:false},
-      {id:"m2",name:"Kabel UTP Cat5e PVC",unit:"m",price:"",code:"KAB-02",fav:false},
-      {id:"m3",name:"Detektor pohybu PIR EZS",unit:"ks",price:"",code:"EZS-01",fav:false},
-      {id:"m4",name:"Magnetický kontakt dveřní",unit:"ks",price:"",code:"EZS-02",fav:false},
-      {id:"m5",name:"Akumulátor záložní 12V 7Ah",unit:"ks",price:"",code:"AKU-01",fav:false},
-      {id:"m6",name:"IP kamera venkovní 4MPx",unit:"ks",price:"",code:"CCTV-01",fav:false},
-      {id:"m7",name:"Drobný instalační a spojovací materiál",unit:"kpl",price:"",code:"MAT-01",fav:false},
-      {id:"m8",name:"Montážní a servisní práce technika",unit:"hod",price:"",code:"PRA-01",fav:false},
-      {id:"m9",name:"Dopravné",unit:"km",price:"",code:"DOP-01",fav:false}
-    ],
-    customers: [], notes: []
-  };
-}
-let db = defaultData(), currentNote = null;
-
-const todayISO = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-};
-const getCutoff30ISO = () => {
-  const d = new Date();
-  d.setDate(d.getDate() - 30);
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-};
-const formatDateCz = iso => { if(!iso) return ""; const p = iso.split("-"); return p.length===3 ? `${+p[2]}.${+p[1]}.${p[0]}` : iso; };
-const hasPrice = v => v !== "" && v !== null && v !== undefined && !isNaN(Number(v));
-const round2 = n => Math.round((Number(n)||0)*100)/100;
-const fmtKc = n => (Number(n)||0).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})+" Kč";
-const fmtNum = n => { const x=Number(n)||0; return Number.isInteger(x)?String(x):x.toLocaleString("cs-CZ",{maximumFractionDigits:2}); };
-const esc = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-
-function persist() {
-  const j = JSON.stringify(db);
-  try { localStorage.setItem(STORAGE_KEY, j); } catch(_){}
-  if (window.AndroidApp && AndroidApp.saveData) AndroidApp.saveData(j);
-}
-function saveDraft() {
-  if (!currentNote) return;
-  syncEditorToNote();
-  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(currentNote)); } catch(_){}
-}
-function loadDatabase() {
-  let raw = (window.AndroidApp && AndroidApp.loadData) ? AndroidApp.loadData() : "";
-  if (!raw) { try { raw = localStorage.getItem(STORAGE_KEY)||""; } catch(_){} }
-  if (raw) {
-    try {
-      const p = JSON.parse(raw);
-      db = {...defaultData(), ...p, settings:{...defaultData().settings, ...(p.settings||{})}};
-      if (db.settings.companyContact === "Tel.: +420 353 332 858 • safeguard@safeguard.cz") {
-        db.settings.companyContact = "roman.bilsky@safeguard.cz";
-        persist();
-      }
-    } catch(_){ db = defaultData(); }
-  }
-}
-
-function emptyNoteTemplate() {
-  return {
-    id:"dl_"+Date.now(), date:todayISO(), pco:"",
-    customer:{ico:"",name:"",address:"",dic:"",email:""}, items:[], spz:"",
-    expedoval:db.settings.defaultExpedoval||"", prevzal:"", handoverDate:todayISO(),
-    note:"", includeSupplierSig:true, signature:""
-  };
-}
-
-function newDeliveryNote() {
-  currentNote = emptyNoteTemplate();
-  fillEditorFromNote();
-}
-
-function confirmNewDeliveryNote() {
-  syncEditorToNote();
-  const hasWork = currentNote.items.length > 0 || currentNote.customer.name || currentNote.customer.ico ||
-    currentNote.pco || currentNote.note || currentNote.signature || currentNote.prevzal;
-  if (hasWork && !confirm("Opravdu začít nový prázdný dodací list? Neuložené změny v aktuálním listu se ztratí.")) {
-    return;
-  }
-  try { localStorage.removeItem(DRAFT_KEY); } catch(_){}
-  newDeliveryNote();
-}
-
-function loadDraftOrNew() {
-  try {
-    const raw = localStorage.getItem(DRAFT_KEY);
-    if (raw) {
-      const d = JSON.parse(raw);
-      if (d && typeof d === "object") {
-        const def = emptyNoteTemplate();
-        currentNote = {
-          ...def, ...d,
-          customer:{...def.customer, ...(d.customer||{})},
-          items:Array.isArray(d.items) ? d.items : []
-        };
-        fillEditorFromNote();
-        return;
-      }
-    }
-  } catch(_){}
-  newDeliveryNote();
-}
-
-function fillEditorFromNote() {
-  dlDate.value = currentNote.date;
-  dlPco.value = currentNote.pco || currentNote.orderNum || "";
-  custIco.value = currentNote.customer.ico || ""; custName.value = currentNote.customer.name || "";
-  custAddress.value = currentNote.customer.address || ""; custDic.value = currentNote.customer.dic || "";
-  custEmail.value = currentNote.customer.email || "";
-  dlSpz.value = currentNote.spz; dlExpedoval.value = currentNote.expedoval;
-  dlPrevzal.value = currentNote.prevzal; dlHandoverDate.value = currentNote.handoverDate;
-  dlNote.value = currentNote.note; dlIncludeSupSig.checked = currentNote.includeSupplierSig !== false;
-  renderSupSigPreviews(); renderCustSigPreview(); renderNoteChips(); renderNoteItems();
-}
-
-function syncEditorToNote() {
-  currentNote.date = dlDate.value; currentNote.pco = dlPco.value.trim();
-  currentNote.customer = {
-    ico:custIco.value.trim(), name:custName.value.trim(),
-    address:custAddress.value.trim(), dic:custDic.value.trim(), email:custEmail.value.trim()
-  };
-  currentNote.spz = dlSpz.value.trim(); currentNote.expedoval = dlExpedoval.value.trim();
-  currentNote.prevzal = dlPrevzal.value.trim(); currentNote.handoverDate = dlHandoverDate.value;
-  currentNote.note = dlNote.value.trim(); currentNote.includeSupplierSig = dlIncludeSupSig.checked;
-}
-
-function renderNoteChips() {
-  const list = Array.isArray(db.settings.noteTemplates) ? db.settings.noteTemplates : [];
-  noteChips.innerHTML = list.map((t, idx) =>
-    `<button class="note-chip" type="button" data-idx="${idx}" onclick="applyNoteChip(this.dataset.idx)">+ ${esc(t)}</button>`
-  ).join("");
-}
-function applyNoteChip(idx) {
-  const list = Array.isArray(db.settings.noteTemplates) ? db.settings.noteTemplates : [];
-  const txt = list[Number(idx)];
-  if (!txt) return;
-  const cur = dlNote.value.trim();
-  if (!cur) dlNote.value = txt;
-  else if (!cur.toLowerCase().includes(txt.toLowerCase())) dlNote.value = `${cur}. ${txt}`;
-  saveDraft();
-}
-
-function renderSupSigPreviews() {
-  const s = db.settings.supplierSignature || "";
-  const h = s ? `<img src="${s}" alt="Můj podpis"/>` : `<span style="color:#64748b;">Podpis zatím není uložen</span>`;
-  editorSupSigBox.innerHTML = h; settingsSupSigBox.innerHTML = h;
-}
-
-function renderCustSigPreview() {
-  const s = (currentNote && currentNote.signature) ? currentNote.signature : "";
-  editorCustSigBox.innerHTML = s
-    ? `<img src="${s}" alt="Podpis odběratele"/>`
-    : `<span style="font-size:13px;color:#64748b;text-align:center;">Zákazník se zatím nepodepsal<br/><strong>Klepněte pro otevření velkého podpisu</strong></span>`;
-}
-
-function renderLogoPreview() {
-  const l = db.settings.companyLogo || "";
-  settingsLogoBox.innerHTML = l
-    ? `<img src="${l}" alt="Logo firmy" style="max-height:46px;max-width:160px;object-fit:contain;"/>`
-    : `<span style="color:#64748b;">Logo zatím není nastaveno</span>`;
-}
-
-function onLogoFileSelected(input) {
-  const file = input.files && input.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = e => {
-    const img = new Image();
-    img.onload = () => {
-      const maxW = 420, maxH = 160;
-      const scale = Math.min(1, maxW / img.width, maxH / img.height);
-      const w = Math.max(1, Math.round(img.width * scale));
-      const h = Math.max(1, Math.round(img.height * scale));
-      const c = document.createElement("canvas");
-      c.width = w; c.height = h;
-      c.getContext("2d").drawImage(img, 0, 0, w, h);
-      db.settings.companyLogo = c.toDataURL("image/png");
-      persist();
-      renderLogoPreview();
-      alert("Logo firmy bylo uloženo.");
-    };
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
-  input.value = "";
-}
-
-function removeCompanyLogo() {
-  if (!db.settings.companyLogo) return;
-  db.settings.companyLogo = "";
-  persist();
-  renderLogoPreview();
-}
-
-function renderNoteItems() {
-  if (!currentNote.items.length) {
-    dlItemsContainer.innerHTML = `<div style="text-align:center;padding:14px;color:#64748b;font-size:13px;">Zatím žádné položky. Přidejte materiál výše.</div>`;
-    dlSummaryLabel.textContent = "Počet položek: 0"; dlTotalText.textContent = ""; return;
-  }
-  let baseTotal = 0, anyPriced = false;
-  const len = currentNote.items.length;
-  dlItemsContainer.innerHTML = currentNote.items.map((it, idx) => {
-    const p = hasPrice(it.price), line = p ? round2((Number(it.qty)||0)*Number(it.price)) : 0;
-    const step = it.unit === "hod" ? 0.5 : 1;
-    if (p) { baseTotal = round2(baseTotal+line); anyPriced = true; }
-    return `<div class="item-row">
-      <div class="item-top"><div class="item-name">${idx+1}. ${esc(it.name)}</div>
-        <div style="display:flex;gap:4px;flex-shrink:0;">
-          <button class="btn btn-outline btn-xs" type="button" onclick="moveNoteItem(${idx},-1)" ${idx===0?"disabled style='opacity:.35;'":""}>↑</button>
-          <button class="btn btn-outline btn-xs" type="button" onclick="moveNoteItem(${idx},1)" ${idx===len-1?"disabled style='opacity:.35;'":""}>↓</button>
-          <button class="btn btn-outline btn-xs" type="button" onclick="openEditNoteItem(${idx})">✏️</button>
-          <button class="btn btn-danger btn-xs" type="button" onclick="removeNoteItem(${idx})">✕</button>
-        </div></div>
-      <div class="item-controls">
-        <div class="qty-box">
-          <button type="button" onclick="changeQty(${idx},-${step})">−</button>
-          <input class="qty-input" type="number" step="any" min="0" value="${it.qty}" onchange="changeQtyDirect(${idx},this.value)"/>
-          <span class="qty-unit">${esc(it.unit)}</span>
-          <button type="button" onclick="changeQty(${idx},${step})">+</button>
-        </div>
-        <div class="price-opt-wrap">
-          <input class="price-opt-input" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Cena/j. (volit.)" value="${p?it.price:""}" onchange="changeItemPrice(${idx},this.value)"/>
-          <span>Kč</span>
-        </div>
-        <div style="font-weight:800;">${p?fmtKc(line):""}</div>
-      </div></div>`;
-  }).join("");
-  dlSummaryLabel.textContent = `Položek: ${currentNote.items.length}`;
-  dlTotalText.textContent = anyPriced ? `Bez DPH: ${fmtKc(baseTotal)}` : "Ceny nevyplněny";
-}
-
-function moveNoteItem(idx, dir) {
-  const target = idx + dir;
-  if (target < 0 || target >= currentNote.items.length) return;
-  const arr = currentNote.items;
-  const tmp = arr[idx];
-  arr[idx] = arr[target];
-  arr[target] = tmp;
-  renderNoteItems();
-  saveDraft();
-}
-
-const changeQty = (i,d) => {
-  const minVal = currentNote.items[i].unit === "hod" ? 0.5 : 0.1;
-  currentNote.items[i].qty = Math.max(minVal, round2((Number(currentNote.items[i].qty)||0)+d));
-  renderNoteItems(); saveDraft();
-};
-const changeQtyDirect = (i,v) => { const n = Number(String(v).replace(",",".")); if(!isNaN(n)&&n>=0) currentNote.items[i].qty = round2(n); renderNoteItems(); saveDraft(); };
-const changeItemPrice = (i,v) => { const s = String(v).trim().replace(",","."); currentNote.items[i].price = s===""?"":Math.max(0,Number(s)||0); renderNoteItems(); saveDraft(); };
-const removeNoteItem = i => { currentNote.items.splice(i,1); renderNoteItems(); saveDraft(); };
-
-function openEditNoteItem(idx) {
-  const it = currentNote.items[idx]; if(!it) return;
-  editItemIdx.value = idx;
-  editItemName.value = it.name || "";
-  editItemQty.value = it.qty ?? 1;
-  editItemUnit.value = it.unit || "ks";
-  editItemPrice.value = hasPrice(it.price) ? it.price : "";
-  openModal("modalEditNoteItem");
-}
-function appendSnToEditName() {
-  const v = editItemName.value.trim();
-  editItemName.value = v ? `${v} (S/N: )` : "S/N: ";
-  editItemName.focus();
-}
-function submitEditNoteItem() {
-  const idx = Number(editItemIdx.value);
-  const name = editItemName.value.trim();
-  if (!name) { alert("Zadejte název položky."); return; }
-  const pq = Number(String(editItemQty.value).replace(",","."));
-  const qty = (!isNaN(pq) && pq > 0) ? round2(pq) : 1;
-  const unit = editItemUnit.value;
-  const rp = editItemPrice.value.trim().replace(",",".");
-  const price = rp === "" ? "" : Math.max(0, Number(rp) || 0);
-  currentNote.items[idx] = { name, qty, unit, price };
-  renderNoteItems();
-  saveDraft();
-  closeModal("modalEditNoteItem");
-}
-
-function createSigPad(el, strokeW) {
-  const ctx = el.getContext("2d"); let draw=false, has=false;
-  function resize() {
-    const r = el.getBoundingClientRect(), dpr = Math.max(window.devicePixelRatio||1,1);
-    const h = el.clientHeight || r.height || 180;
-    if (!r.width) return;
-    const old = has ? el.toDataURL() : null;
-    el.width = r.width*dpr; el.height = h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
-    ctx.lineWidth=strokeW||2.6; ctx.lineCap="round"; ctx.lineJoin="round"; ctx.strokeStyle="#000";
-    if (old) load(old);
-  }
-  function clear() { ctx.clearRect(0,0,el.width,el.height); has=false; }
-  function load(url) {
-    clear(); if(!url) return;
-    const img = new Image();
-    img.onload = () => {
-      const r=el.getBoundingClientRect();
-      const cw = r.width || 300, ch = el.clientHeight || r.height || 180;
-      const sc = Math.min(cw / img.width, ch / img.height);
-      const dw = img.width * sc, dh = img.height * sc;
-      ctx.drawImage(img, (cw - dw)/2, (ch - dh)/2, dw, dh);
-      has=true;
-    };
-    img.src = url;
-  }
-  const exportPng = () => has ? el.toDataURL("image/png") : "";
-  const pos = e => { const r=el.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; };
-  el.addEventListener("pointerdown", e => {
-    e.preventDefault();
-    try { el.setPointerCapture(e.pointerId); } catch(_){}
-    draw=true; has=true; const p=pos(e); ctx.beginPath(); ctx.moveTo(p.x,p.y);
-  });
-  el.addEventListener("pointermove", e => {
-    if(!draw) return;
-    e.preventDefault();
-    const p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke();
-  });
-  const stop = () => { draw=false; };
-  el.addEventListener("pointerup", stop);
-  el.addEventListener("pointercancel", stop);
-  window.addEventListener("pointerup", stop);
-  return {resize, clear, load, exportPng};
-}
-
-const custSigPad = createSigPad(custSigCanvas, 3.0);
-const supSigPad = createSigPad(supSigCanvas, 2.6);
-
-function openCustSigModal() {
-  openModal("modalCustSig");
-  setTimeout(()=>{ custSigPad.resize(); custSigPad.load(currentNote.signature||""); }, 40);
-}
-function clearCustModalSignature() { custSigPad.clear(); }
-function saveCustSignature() {
-  currentNote.signature = custSigPad.exportPng();
-  renderCustSigPreview();
-  saveDraft();
-  closeModal("modalCustSig");
-}
-function clearSignature() {
-  currentNote.signature = "";
-  custSigPad.clear();
-  renderCustSigPreview();
-  saveDraft();
-}
-
-function openSupSigModal() { openModal("modalSupSig"); setTimeout(()=>{ supSigPad.resize(); supSigPad.load(db.settings.supplierSignature||""); },40); }
-const clearSupSignature = () => supSigPad.clear();
-function saveSupSignature() { db.settings.supplierSignature=supSigPad.exportPng(); persist(); renderSupSigPreviews(); closeModal("modalSupSig"); alert("Váš podpis byl uložen."); }
-
-function fetchAres() {
-  const ico = custIco.value.trim(); if(!ico){ alert("Zadejte IČO."); return; }
-  if (window.AndroidApp && AndroidApp.lookupAres) AndroidApp.lookupAres(ico);
-  else alert("ARES je dostupný v aplikaci Android.");
-}
-window.onAresResult = str => {
-  try {
-    const r = JSON.parse(str); if(!r.ok){ alert(r.error||"Chyba ARES."); return; }
-    custIco.value=r.ico||""; custName.value=r.name||""; custAddress.value=r.address||""; custDic.value=r.dic||"";
-    saveDraft();
-  } catch(_){ alert("Chyba odpovědi ARES."); }
-};
-
-function findCustomerByPco() {
-  const pco = dlPco.value.trim().toLowerCase();
-  if (!pco) { openCustomerPicker(); return; }
-  const exact = db.customers.find(c => (c.pco||"").trim().toLowerCase() === pco);
-  if (exact) {
-    applyCustomer(exact);
-    alert(`Zákazník nalezen: ${exact.name}`);
-    return;
-  }
-  const matches = db.customers.filter(c => (c.pco||"").toLowerCase().includes(pco));
-  if (matches.length === 1) {
-    applyCustomer(matches[0]);
-    alert(`Zákazník nalezen: ${matches[0].name}`);
-  } else if (matches.length > 1) {
-    custSearch.value = dlPco.value.trim();
-    renderCustomersPicker();
-    openModal("modalCustomers");
-  } else {
-    alert("Zákazník s tímto číslem PCO zatím není uložený. Vyplňte odběratele níže a klikněte na „Uložit odběratele“.");
-  }
-}
-
-function applyCustomer(c) {
-  if (c.pco) dlPco.value = c.pco;
-  custIco.value = c.ico || ""; custName.value = c.name || "";
-  custAddress.value = c.address || ""; custDic.value = c.dic || "";
-  custEmail.value = c.email || "";
-  saveDraft();
-}
-
-function saveCurrentCustomer() {
-  const name = custName.value.trim(); if(!name){ alert("Zadejte název odběratele."); return; }
-  const pco = dlPco.value.trim();
-  const c = {
-    id:"c_"+Date.now(), pco, ico:custIco.value.trim(), name,
-    address:custAddress.value.trim(), dic:custDic.value.trim(), email:custEmail.value.trim()
-  };
-  const idx = db.customers.findIndex(x =>
-    (pco && (x.pco||"").toLowerCase()===pco.toLowerCase()) ||
-    (c.ico && x.ico===c.ico) ||
-    x.name.toLowerCase()===c.name.toLowerCase()
-  );
-  if (idx>=0) db.customers[idx]={...db.customers[idx],...c}; else db.customers.unshift(c);
-  persist(); alert(pco ? `Odběratel uložen pod PCO ${pco}.` : "Odběratel uložen.");
-}
-
-function openCustomerPicker() {
-  custSearch.value = "";
-  renderCustomersPicker();
-  openModal("modalCustomers");
-}
-
-function renderCustomersPicker() {
-  const q = (custSearch.value||"").trim().toLowerCase();
-  const list = db.customers.filter(c =>
-    (c.pco||"").toLowerCase().includes(q) ||
-    (c.name||"").toLowerCase().includes(q) ||
-    (c.ico||"").toLowerCase().includes(q) ||
-    (c.email||"").toLowerCase().includes(q)
-  );
-  customersList.innerHTML = list.length ? list.map(c=>`
-    <div class="list-card">
-      <div class="list-card-main" data-id="${esc(c.id)}" onclick="pickCustomerById(this.dataset.id)" style="cursor:pointer;">
-        <div class="list-card-title">${c.pco ? `[PCO ${esc(c.pco)}] ` : ""}${esc(c.name)}</div>
-        <div class="list-card-sub">${esc(c.address)}${c.ico?" • IČO: "+esc(c.ico):""}${c.email?" • "+esc(c.email):""}</div>
-      </div>
-      <button class="btn btn-danger btn-sm" data-id="${esc(c.id)}" onclick="deleteCustomerById(this.dataset.id)">Smazat</button>
-    </div>`).join("") : `<p style="color:#64748b;">Žádní uložení odběratelé nenalezeni.</p>`;
-}
-function pickCustomerById(id) { const c=db.customers.find(x=>x.id===id); if(c) applyCustomer(c); closeModal("modalCustomers"); }
-function deleteCustomerById(id) { db.customers=db.customers.filter(x=>x.id!==id); persist(); renderCustomersPicker(); }
-
-function getSortedMaterials(q) {
-  const ql = (q||"").toLowerCase();
-  return db.materials
-    .filter(m => m.name.toLowerCase().includes(ql) || (m.code||"").toLowerCase().includes(ql))
-    .slice()
-    .sort((a,b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
-}
-
-function toggleMaterialFav(id) {
-  const m = db.materials.find(x => x.id === id);
-  if (!m) return;
-  m.fav = !m.fav;
-  persist();
-  renderMaterials();
-}
-
-function renderMaterials() {
-  const list = getSortedMaterials(matSearch.value);
-  materialsList.innerHTML = list.length ? list.map(m=>`
-    <div class="list-card ${m.fav ? "fav-card" : ""}"><div class="list-card-main">
-      <div class="list-card-title">${m.fav ? "★ " : ""}${esc(m.name)}</div>
-      <div class="list-card-sub">Jednotka: ${esc(m.unit)}${hasPrice(m.price)?" • "+fmtKc(m.price):""} ${m.code?"• "+esc(m.code):""}</div></div>
-      <div class="list-card-actions">
-        <button class="btn btn-sm ${m.fav ? "btn-orange" : "btn-outline"}" data-id="${esc(m.id)}" onclick="toggleMaterialFav(this.dataset.id)" title="Oblíbené">${m.fav ? "★" : "☆"}</button>
-        <button class="btn btn-outline btn-sm" data-id="${esc(m.id)}" onclick="openMaterialForm(this.dataset.id)">Upravit</button>
-        <button class="btn btn-danger btn-sm" data-id="${esc(m.id)}" onclick="deleteMaterial(this.dataset.id)">✕</button>
-      </div></div>`).join("") : `<p style="color:#64748b;">Žádný materiál nenalezen.</p>`;
-}
-function openMaterialForm(id) {
-  const m = id ? db.materials.find(x=>x.id===id) : null;
-  matFormTitle.textContent = m ? "Upravit materiál" : "Přidat materiál";
-  matFormId.value=m?m.id:""; matFormName.value=m?m.name:""; matFormUnit.value=m?m.unit:"ks";
-  matFormPrice.value=(m&&hasPrice(m.price))?m.price:""; matFormCode.value=m?(m.code||""):"";
-  openModal("modalMatForm");
-}
-function submitMaterialForm() {
-  const id=matFormId.value, name=matFormName.value.trim(), unit=matFormUnit.value, rp=matFormPrice.value.trim(), code=matFormCode.value.trim();
-  const price = rp===""?"":Math.max(0,Number(rp)||0);
-  if(!name){ alert("Zadejte název."); return; }
-  if(id){
-    const i=db.materials.findIndex(x=>x.id===id);
-    if(i>=0) db.materials[i]={...db.materials[i], id, name, unit, price, code};
-  }
-  else db.materials.unshift({id:"m_"+Date.now(),name,unit,price,code,fav:false});
-  persist(); closeModal("modalMatForm"); renderMaterials();
-}
-function deleteMaterial(id) { if(!confirm("Opravdu smazat?")) return; db.materials=db.materials.filter(x=>x.id!==id); persist(); renderMaterials(); }
-function openMaterialPicker() { pickerSearch.value=""; renderPickerMaterials(); openModal("modalPicker"); }
-function renderPickerMaterials() {
-  const list = getSortedMaterials(pickerSearch.value);
-  pickerList.innerHTML = list.map(m=>`
-    <div class="list-card ${m.fav ? "fav-card" : ""}" style="cursor:pointer;" data-id="${esc(m.id)}" onclick="pickMaterial(this.dataset.id)">
-      <div class="list-card-main"><div class="list-card-title">${m.fav ? "★ " : ""}${esc(m.name)}</div>
-        <div class="list-card-sub">Jednotka: ${esc(m.unit)}${hasPrice(m.price)?" • "+fmtKc(m.price):""}</div></div>
-      <span class="btn btn-orange btn-sm">+ Přidat</span></div>`).join("") || `<p style="color:#64748b;">Nic nenalezeno.</p>`;
-}
-function pickMaterial(id) {
-  const m = db.materials.find(x=>x.id===id); if(!m) return;
-  currentNote.items.push({name:m.name,qty:1,unit:m.unit,price:hasPrice(m.price)?m.price:""});
-  renderNoteItems(); saveDraft(); closeModal("modalPicker");
-}
-function openCustomItemModal() { customName.value=""; customQty.value="1"; customUnit.value="ks"; customPrice.value=""; customSaveToCatalog.checked=true; openModal("modalCustomItem"); }
-function submitCustomItem() {
-  const name=customName.value.trim();
-  const parsedQty = Number(String(customQty.value).replace(",","."));
-  const qty = (!isNaN(parsedQty) && parsedQty > 0) ? round2(parsedQty) : 1;
-  const unit=customUnit.value, rp=customPrice.value.trim();
-  const price = rp===""?"":Math.max(0,Number(String(rp).replace(",","."))||0);
-  if(!name){ alert("Zadejte název."); return; }
-  currentNote.items.push({name,qty,unit,price});
-  if(customSaveToCatalog.checked && !db.materials.some(m=>m.name.toLowerCase()===name.toLowerCase())) {
-    db.materials.unshift({id:"m_"+Date.now(),name,unit,price:"",code:"",fav:false});
-  }
-  persist(); renderNoteItems(); saveDraft(); closeModal("modalCustomItem");
-}
-
-function saveCurrentDeliveryNote(toast) {
-  syncEditorToNote();
-  const idx = db.notes.findIndex(n=>n.id===currentNote.id);
-  const copy = JSON.parse(JSON.stringify(currentNote));
-  if (idx>=0) db.notes[idx]=copy; else db.notes.unshift(copy);
-  persist(); saveDraft(); if(toast) alert("Dodací list uložen do historie.");
-}
-
-function formatMonthLabel(ym) {
-  if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return "Bez data";
-  const [y, m] = ym.split("-");
-  return `${MONTH_NAMES[Number(m)-1] || m} ${y}`;
-}
-
-function populateHistoryMonths() {
-  const sel = document.getElementById("histMonthFilter");
-  const prev = sel.value || "RECENT_AND_MONTHS";
-  const monthsSet = new Set();
-  const curYm = todayISO().slice(0, 7);
-  monthsSet.add(curYm);
-  db.notes.forEach(n => {
-    if (n.date && /^\d{4}-\d{2}/.test(n.date)) monthsSet.add(n.date.slice(0, 7));
-  });
-  const sorted = Array.from(monthsSet).sort().reverse();
-  sel.innerHTML =
-    `<option value="RECENT_AND_MONTHS">Posledních 30 dní + měsíce</option>` +
-    `<option value="LAST30">Jen posledních 30 dní</option>` +
-    `<option value="ALL">Všechny dodáky (v kuse)</option>` +
-    sorted.map(ym => {
-      const label = `${formatMonthLabel(ym)}${ym === curYm ? " (tento měsíc)" : ""}`;
-      return `<option value="${ym}">${label}</option>`;
-    }).join("");
-  const valid = ["RECENT_AND_MONTHS", "LAST30", "ALL", ...sorted];
-  sel.value = valid.includes(prev) ? prev : "RECENT_AND_MONTHS";
-}
-
-function calcNotesTotals(arr) {
-  let hod = 0, km = 0;
-  arr.forEach(n => {
-    (n.items || []).forEach(it => {
-      const val = Number(it.qty) || 0;
-      if (it.unit === "hod") hod = round2(hod + val);
-      else if (it.unit === "km") km = round2(km + val);
-    });
-  });
-  return { hod, km };
-}
-
-function sortNotesNewest(arr) {
-  return arr.slice().sort((a, b) => {
-    const da = a.date || "", db_ = b.date || "";
-    if (da !== db_) return db_.localeCompare(da);
-    return String(b.id || "").localeCompare(String(a.id || ""));
-  });
-}
-
-function renderHistCardHtml(n) {
-  const pco = n.pco || n.orderNum || "";
-  const title = pco ? `PCO ${esc(pco)} — ${esc(n.customer?.name||"Bez odběratele")}` : esc(n.customer?.name||"Bez odběratele");
-  return `<div class="hist-card">
-    <div class="hist-card-top">
-      <div class="list-card-main">
-        <div class="list-card-title">${title}</div>
-        <div class="list-card-sub">${formatDateCz(n.date)} • ${(n.items||[]).length} položek</div>
-      </div>
-      <button class="btn btn-danger btn-xs" data-id="${esc(n.id)}" onclick="deleteNoteFromHistory(this.dataset.id)">✕</button>
-    </div>
-    <div class="hist-card-actions">
-      <button class="btn btn-outline btn-sm" data-id="${esc(n.id)}" onclick="loadNoteFromHistory(this.dataset.id)">Otevřít</button>
-      <button class="btn btn-outline btn-sm" data-id="${esc(n.id)}" onclick="duplicateNoteFromHistory(this.dataset.id)">📋 Kopie</button>
-      <button class="btn btn-orange btn-sm" data-id="${esc(n.id)}" onclick="shareNotePdfById(this.dataset.id)">📤 PDF</button>
-      <button class="btn btn-outline btn-sm" style="border-color:#16a34a;color:#15803d;" data-id="${esc(n.id)}" onclick="shareNoteExcelById(this.dataset.id)">📊 Excel</button>
-    </div>
-  </div>`;
-}
-
-function toggleHistMonth(ym) {
-  if (expandedHistMonths.has(ym)) expandedHistMonths.delete(ym);
-  else expandedHistMonths.add(ym);
-  renderHistory();
-}
-
-function renderHistory() {
-  const mode = document.getElementById("histMonthFilter").value || "RECENT_AND_MONTHS";
-  const q = (histSearch.value||"").trim().toLowerCase();
-  const cutoff30 = getCutoff30ISO();
-
-  const matchesSearch = n => !q ||
-    (n.pco||n.orderNum||"").toLowerCase().includes(q) ||
-    (n.customer?.name||"").toLowerCase().includes(q) ||
-    formatDateCz(n.date).toLowerCase().includes(q);
-
-  if (mode === "RECENT_AND_MONTHS") {
-    const searched = sortNotesNewest(db.notes.filter(matchesSearch));
-    const recent = searched.filter(n => !n.date || n.date >= cutoff30);
-    const older = searched.filter(n => n.date && n.date < cutoff30);
-
-    const recTot = calcNotesTotals(recent);
-    histSummary.innerHTML = `
-      <span>Posledních 30 dní: <strong>${recent.length}</strong></span>
-      <span>Práce: <strong>${fmtNum(recTot.hod)} hod</strong></span>
-      <span>Cesta: <strong>${fmtNum(recTot.km)} km</strong></span>
-    `;
-
-    let html = `<div class="hist-sec-title"><span>Posledních 30 dní</span><span>${recent.length} listů</span></div>`;
-    html += recent.length
-      ? recent.map(renderHistCardHtml).join("")
-      : `<p style="color:#64748b;font-size:13px;margin:4px 0 12px;">Za posledních 30 dní nejsou žádné dodací listy.</p>`;
-
-    if (older.length) {
-      const groups = new Map();
-      older.forEach(n => {
-        const ym = (n.date && /^\d{4}-\d{2}/.test(n.date)) ? n.date.slice(0, 7) : "0000-00";
-        if (!groups.has(ym)) groups.set(ym, []);
-        groups.get(ym).push(n);
-      });
-      const yms = Array.from(groups.keys()).sort().reverse();
-      html += `<div class="hist-sec-title"><span>Starší podle měsíců</span><span>${older.length} listů</span></div>`;
-      html += yms.map(ym => {
-        const arr = groups.get(ym);
-        const tot = calcNotesTotals(arr);
-        const isOpen = q !== "" || expandedHistMonths.has(ym);
-        const label = ym === "0000-00" ? "Bez data" : formatMonthLabel(ym);
-        return `<div class="hist-month-group">
-          <button type="button" class="hist-month-hdr ${isOpen ? "open" : ""}" data-ym="${esc(ym)}" onclick="toggleHistMonth(this.dataset.ym)">
-            <strong>${isOpen ? "▼" : "▶"} ${esc(label)}</strong>
-            <span style="font-size:12px;color:#475569;"><strong>${arr.length}</strong> • ${fmtNum(tot.hod)} hod • ${fmtNum(tot.km)} km</span>
-          </button>
-          ${isOpen ? `<div class="hist-month-body">${arr.map(renderHistCardHtml).join("")}</div>` : ""}
-        </div>`;
-      }).join("");
-    }
-    historyList.innerHTML = html;
-    return;
-  }
-
-  const list = sortNotesNewest(db.notes.filter(n => {
-    if (!matchesSearch(n)) return false;
-    if (mode === "LAST30") return !n.date || n.date >= cutoff30;
-    if (mode === "ALL") return true;
-    return (n.date || "").startsWith(mode);
-  }));
-
-  const tot = calcNotesTotals(list);
-  histSummary.innerHTML = `
-    <span>Dodáků: <strong>${list.length}</strong></span>
-    <span>Práce: <strong>${fmtNum(tot.hod)} hod</strong></span>
-    <span>Cesta: <strong>${fmtNum(tot.km)} km</strong></span>
-  `;
-
-  historyList.innerHTML = list.length
-    ? list.map(renderHistCardHtml).join("")
-    : `<p style="color:#64748b;">Žádné dodací listy pro vybraný filtr.</p>`;
-}
-
-function shareNotePdfById(id) {
-  const f = db.notes.find(n => n.id === id);
-  if (!f) return;
-  if (window.AndroidApp && AndroidApp.sharePdf) {
-    AndroidApp.sharePdf(JSON.stringify({ note: f, settings: db.settings }));
-  } else {
-    alert("Sdílení PDF je dostupné v aplikaci Android.");
-  }
-}
-
-function shareNoteExcelById(id) {
-  const f = db.notes.find(n => n.id === id);
-  if (!f) return;
-  if (window.AndroidApp && AndroidApp.shareExcel) {
-    AndroidApp.shareExcel(JSON.stringify({ note: f, settings: db.settings }));
-  } else {
-    alert("Export do Excelu (.xlsx) je dostupný v aplikaci Android.");
-  }
-}
-
-function loadNoteFromHistory(id) {
-  const f = db.notes.find(n=>n.id===id); if(!f) return;
-  syncEditorToNote();
-  const isUnsavedDraft = currentNote.items.length > 0 && !db.notes.some(x => x.id === currentNote.id);
-  if (isUnsavedDraft && !confirm("V editoru máš neuložený dodací list. Otevřením staršího listu ho přepíšeš. Pokračovat?")) {
-    return;
-  }
-  currentNote = JSON.parse(JSON.stringify(f)); fillEditorFromNote(); saveDraft();
-  switchTab("editor", document.querySelector('[data-tab="editor"]'));
-}
-function duplicateNoteFromHistory(id) {
-  const f = db.notes.find(n=>n.id===id); if(!f) return;
-  syncEditorToNote();
-  if (currentNote.items.length > 0 && !confirm("Vytvořit kopii z historie? Aktuálně rozepsané položky v editoru budou nahrazeny.")) {
-    return;
-  }
-  const c = JSON.parse(JSON.stringify(f));
-  c.id = "dl_" + Date.now();
-  c.date = todayISO();
-  c.handoverDate = todayISO();
-  c.signature = "";
-  c.prevzal = "";
-  if (!c.expedoval) c.expedoval = db.settings.defaultExpedoval || "";
-  currentNote = c;
-  fillEditorFromNote();
-  saveDraft();
-  switchTab("editor", document.querySelector('[data-tab="editor"]'));
-}
-function deleteNoteFromHistory(id) {
-  if(!confirm("Smazat tento dodací list?")) return;
-  db.notes=db.notes.filter(n=>n.id!==id);
-  persist();
-  populateHistoryMonths();
-  renderHistory();
-}
-
-function renderSettings() {
-  const s = db.settings;
-  setCompanyName.value=s.companyName||""; setCompanyAddress.value=s.companyAddress||"";
-  setCompanyIco.value=s.companyIco||""; setCompanyDic.value=s.companyDic||"";
-  setShowDic.checked=!!s.showDic; setCompanyContact.value=s.companyContact||"";
-  setDefaultExpedoval.value=s.defaultExpedoval||"";
-  setNoteTemplates.value=(Array.isArray(s.noteTemplates)?s.noteTemplates:[]).join("\n");
-  renderSupSigPreviews();
-  renderLogoPreview();
-  renderAutoBackupStatus();
-}
-function saveSettings() {
-  const tpl = setNoteTemplates.value.split("\n").map(x=>x.trim()).filter(Boolean);
-  db.settings = {...db.settings, companyName:setCompanyName.value.trim(), companyAddress:setCompanyAddress.value.trim(),
-    companyIco:setCompanyIco.value.trim(), companyDic:setCompanyDic.value.trim(), showDic:setShowDic.checked,
-    companyContact:setCompanyContact.value.trim(), defaultExpedoval:setDefaultExpedoval.value.trim(),
-    noteTemplates:tpl};
-  persist(); renderNoteChips(); alert("Nastavení firmy uloženo.");
-}
-
-function renderAutoBackupStatus(rawJson) {
-  if (!window.AndroidApp || !AndroidApp.getAutoBackupStatus) {
-    autoBackupInfo.innerHTML = `<span style="color:#64748b;">Automatická záloha do složky je dostupná v aplikaci Android.</span>`;
-    return;
-  }
-  try {
-    const st = JSON.parse(rawJson || AndroidApp.getAutoBackupStatus());
-    autoBackupEnabled.checked = st.enabled !== false;
-    const hh = String(st.hour ?? 2).padStart(2, "0");
-    const mm = String(st.minute ?? 0).padStart(2, "0");
-    autoBackupTime.value = `${hh}:${mm}`;
-    const folderTxt = st.hasFolder ? esc(st.folderName || "Vybraná složka") : "Zatím nevybrána";
-    const lastTxt = st.lastTimeText ? `${esc(st.lastTimeText)} (${esc(st.lastStatus)})` : esc(st.lastStatus || "—");
-    autoBackupInfo.innerHTML = `Složka: <strong>${folderTxt}</strong><br/>Poslední záloha: <strong>${lastTxt}</strong>`;
-  } catch(_) {}
-}
-window.onAutoBackupUpdated = function(jsonStr) {
-  renderAutoBackupStatus(jsonStr);
-};
-function chooseAutoBackupFolder() {
-  persist();
-  if (window.AndroidApp && AndroidApp.chooseAutoBackupFolder) {
-    AndroidApp.chooseAutoBackupFolder();
-  } else {
-    alert("Výběr složky je dostupný v aplikaci Android.");
-  }
-}
-function saveAutoBackupPrefs() {
-  if (!window.AndroidApp || !AndroidApp.setAutoBackupSettings) return;
-  const parts = (autoBackupTime.value || "02:00").split(":");
-  const ph = Number(parts[0]), pm = Number(parts[1]);
-  const h = Math.min(23, Math.max(0, isNaN(ph) ? 2 : ph));
-  const m = Math.min(59, Math.max(0, isNaN(pm) ? 0 : pm));
-  AndroidApp.setAutoBackupSettings(autoBackupEnabled.checked, h, m);
-}
-function runAutoBackupNow() {
-  persist();
-  if (window.AndroidApp && AndroidApp.runAutoBackupNow) {
-    AndroidApp.runAutoBackupNow();
-  } else {
-    alert("Dostupné pouze v aplikaci Android.");
-  }
-}
-
-function saveBackupFile() {
-  const j = JSON.stringify(db, null, 2);
-  if (window.AndroidApp && AndroidApp.saveBackupToFile) {
-    AndroidApp.saveBackupToFile(j);
-  } else {
-    const blob = new Blob([j], {type:"application/json"});
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `zaloha_dodaci_listy_${todayISO()}.json`;
-    a.click();
-  }
-}
-
-function shareBackupFile() {
-  const j = JSON.stringify(db, null, 2);
-  if (window.AndroidApp && AndroidApp.shareBackupFile) {
-    AndroidApp.shareBackupFile(j);
-  } else if (window.AndroidApp && AndroidApp.shareText) {
-    AndroidApp.shareText("Záloha Dodací listy SAFEGUARD", j);
-  } else {
-    saveBackupFile();
-  }
-}
-
-function triggerImportBackupFile() {
-  if (window.AndroidApp && AndroidApp.importBackupFromFile) {
-    AndroidApp.importBackupFromFile();
-  } else {
-    document.getElementById("backupFileInput").click();
-  }
-}
-
-function onWebBackupFileSelected(input) {
-  const f = input.files && input.files[0];
-  if (!f) return;
-  const r = new FileReader();
-  r.onload = e => applyImportedBackupText(e.target.result);
-  r.readAsText(f);
-  input.value = "";
-}
-
-window.onBackupFileLoaded = function(raw) {
-  applyImportedBackupText(raw);
-};
-
-function applyImportedBackupText(raw) {
-  if (!raw || !String(raw).trim()) { alert("Soubor je prázdný."); return; }
-  try {
-    const p = JSON.parse(raw);
-    if (!p.materials || !p.settings) throw 0;
-    db = {...defaultData(), ...p, settings:{...defaultData().settings, ...(p.settings||{})}};
-    persist();
-    renderSettings();
-    renderMaterials();
-    populateHistoryMonths();
-    renderHistory();
-    newDeliveryNote();
-    saveDraft();
-    alert("Záloha byla úspěšně obnovena ze souboru.");
-  } catch(_) {
-    alert("Vybraný soubor není platná záloha aplikace.");
-  }
-}
-
-function openPreview() {
-  saveCurrentDeliveryNote(false);
-  const s=db.settings, n=currentNote;
-  const rows=[], totalRows=Math.max(12,n.items.length);
-  let baseTotal=0, anyPriced=false;
-
-  for (let i=0; i<totalRows; i++) {
-    const it = n.items[i];
-    if (it) {
-      const p = hasPrice(it.price);
-      const line = p ? round2((Number(it.qty)||0)*Number(it.price)) : 0;
-      if (p) { baseTotal = round2(baseTotal + line); anyPriced = true; }
-      rows.push(`<tr>
-        <td class="dl-c">${i+1}</td>
-        <td>${esc(it.name)}</td>
-        <td class="dl-c">${fmtNum(it.qty)}</td>
-        <td class="dl-c">${esc(it.unit)}</td>
-        <td class="dl-r">${p?fmtKc(it.price):""}</td>
-        <td class="dl-r">${p?fmtKc(line):""}</td>
-      </tr>`);
-    } else {
-      rows.push(`<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>`);
-    }
-  }
-
-  const dicSup = s.showDic&&s.companyDic ? `<br/>DIČ: ${esc(s.companyDic)}` : "";
-  const dicCust = n.customer.dic ? `<br/>DIČ: ${esc(n.customer.dic)}` : "";
-  const custEmailHtml = n.customer.email ? `<div style="font-size:10.5px;margin-top:2px;">${esc(n.customer.email)}</div>` : "";
-  const supSig = (n.includeSupplierSig!==false && s.supplierSignature) ? s.supplierSignature : "";
-  const pcoVal = n.pco || n.orderNum || "";
-  const logoHtml = s.companyLogo ? `<img class="dl-logo-img" src="${s.companyLogo}" alt="Logo"/>` : "";
-
-  printArea.innerHTML = `
-    <div class="dl-top">
-      <div class="dl-top-left">${logoHtml}<span class="dl-title">DODACÍ LIST</span></div>
-    </div>
-    <div class="dl-parties">
-      <div class="dl-party">
-        <div><div class="dl-party-lbl">Dodavatel:</div><div class="dl-party-name">${esc(s.companyName)}</div><div>${esc(s.companyAddress)}</div><div style="font-size:10.5px;margin-top:2px;">${esc(s.companyContact)}</div></div>
-        <div class="dl-party-ids">IČ: <strong>${esc(s.companyIco)}</strong>${dicSup}</div>
-      </div>
-      <div class="dl-party">
-        <div><div class="dl-party-lbl">Odběratel:</div><div class="dl-party-name">${esc(n.customer.name||"—")}</div><div>${esc(n.customer.address)}</div>${custEmailHtml}</div>
-        <div class="dl-party-ids">${n.customer.ico?`IČ: <strong>${esc(n.customer.ico)}</strong>`:"IČ:"}${dicCust}</div>
-      </div>
-    </div>
-    <div class="dl-meta-row"><div>Datum vystavení: <strong>${formatDateCz(n.date)}</strong></div><div>Číslo PCO: <strong>${esc(pcoVal)}</strong></div></div>
-    <div class="dl-main-box">
-      <table class="dl-table">
-        <thead>
-          <tr>
-            <th style="width:6%">Pol.</th>
-            <th style="width:43%">Druh dodávky</th>
-            <th style="width:10%">Počet</th>
-            <th style="width:8%">Jedn.</th>
-            <th style="width:16%">Cena za j.<br/>bez DPH</th>
-            <th style="width:17%">Cena celkem<br/>bez DPH</th>
-          </tr>
-        </thead>
-        <tbody>${rows.join("")}</tbody>
-      </table>
-      <div class="dl-sum-row">
-        <div class="dl-sum-lbl">CELKEM BEZ DPH</div>
-        <div class="dl-sum-val">${anyPriced ? fmtKc(baseTotal) : ""}</div>
-      </div>
-      <div class="dl-bottom">
-        <div class="dl-bottom-left">
-          <div class="dl-note-box"><strong>Poznámka:</strong> ${esc(n.note || "")}</div>
-          <div class="dl-handover">
-            <div>SPZ: <strong>${esc(n.spz)}</strong></div><div>Převzal: <strong>${esc(n.prevzal)}</strong></div>
-            <div>Expedoval: <strong>${esc(n.expedoval)}</strong></div><div>Datum předání: <strong>${formatDateCz(n.handoverDate)}</strong></div>
-          </div>
-        </div>
-        <div class="dl-bottom-right">
-          <div class="dl-sigs-grid">
-            <div class="dl-sig-cell"><div>Podpis dodavatele:</div>${supSig?`<img class="dl-sig-img" src="${supSig}"/>`:`<div style="height:52px"></div>`}</div>
-            <div class="dl-sig-cell"><div>Podpis odběratele:</div>${n.signature?`<img class="dl-sig-img" src="${n.signature}"/>`:`<div style="height:52px"></div>`}</div>
-          </div>
-        </div>
-      </div>
-    </div>`;
-  previewOverlay.classList.add("open");
-}
-const closePreview = () => previewOverlay.classList.remove("open");
-const triggerPrint = () => {
-  const p = (currentNote.pco || currentNote.orderNum || "").trim();
-  const c = (currentNote.customer?.name || "").trim();
-  const raw = p ? `DL_PCO_${p}` : (c ? `DL_${c}` : `DL_${currentNote.date || todayISO()}`);
-  const j = raw.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9._-]/g,"_");
-  if(window.AndroidApp&&AndroidApp.printDocument) AndroidApp.printDocument(j); else window.print();
-};
-function shareCurrentPdf() {
-  saveCurrentDeliveryNote(false);
-  if (window.AndroidApp && AndroidApp.sharePdf) {
-    AndroidApp.sharePdf(JSON.stringify({
-      note: currentNote,
-      settings: db.settings
-    }));
-  } else {
-    alert("Sdílení PDF je dostupné v aplikaci Android. V prohlížeči použijte Náhled / Tisk.");
-  }
-}
-function shareCurrentExcel() {
-  saveCurrentDeliveryNote(false);
-  if (window.AndroidApp && AndroidApp.shareExcel) {
-    AndroidApp.shareExcel(JSON.stringify({
-      note: currentNote,
-      settings: db.settings
-    }));
-  } else {
-    alert("Export do Excelu (.xlsx) je dostupný v aplikaci Android.");
-  }
-}
-
-function switchTab(tab,btn) {
-  document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
-  document.querySelectorAll(".nav-btn").forEach(b=>b.classList.remove("active"));
-  document.getElementById("view-"+tab).classList.add("active");
-  if(btn) btn.classList.add("active");
-  if(tab==="materials") renderMaterials();
-  if(tab==="history") { populateHistoryMonths(); renderHistory(); }
-  if(tab==="settings") renderSettings();
-}
-const openModal = id => document.getElementById(id).classList.add("open");
-const closeModal = id => document.getElementById(id).classList.remove("open");
-
-window.handleAndroidBack = () => {
-  if (previewOverlay.classList.contains("open")) { closePreview(); return true; }
-  const m = document.querySelectorAll(".modal-backdrop.open");
-  if (m.length) { m.forEach(x=>x.classList.remove("open")); return true; }
-  return false;
-};
-
-const viewEditor = document.getElementById("view-editor");
-viewEditor.addEventListener("input", saveDraft);
-viewEditor.addEventListener("change", saveDraft);
-
-loadDatabase(); loadDraftOrNew();
-</script>
+<script src="app.js"></script>
 </body>
 </html>
