@@ -862,13 +862,16 @@ const CRC_TABLE = (() => {
 function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
 function makeZipStore(files) {
   const enc = new TextEncoder(), localParts = [], centralParts = []; let offset = 0;
+  const now = new Date();
+  const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() >> 1) & 31);
+  const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
   for (const f of files) {
     const nameB = enc.encode(f.name), dataB = enc.encode(f.content), crc = crc32(dataB);
     const lh = new Uint8Array(30 + nameB.length), lv = new DataView(lh.buffer);
-    lv.setUint32(0,0x04034b50,true); lv.setUint16(4,20,true); lv.setUint16(6,0x0800,true); lv.setUint32(14,crc,true); lv.setUint32(18,dataB.length,true); lv.setUint32(22,dataB.length,true); lv.setUint16(26,nameB.length,true);
+    lv.setUint32(0,0x04034b50,true); lv.setUint16(4,10,true); lv.setUint16(6,0,true); lv.setUint16(10,dosTime,true); lv.setUint16(12,dosDate,true); lv.setUint32(14,crc,true); lv.setUint32(18,dataB.length,true); lv.setUint32(22,dataB.length,true); lv.setUint16(26,nameB.length,true);
     lh.set(nameB, 30); localParts.push(lh, dataB);
     const ch = new Uint8Array(46 + nameB.length), cv = new DataView(ch.buffer);
-    cv.setUint32(0,0x02014b50,true); cv.setUint16(4,20,true); cv.setUint16(6,20,true); cv.setUint16(8,0x0800,true); cv.setUint32(16,crc,true); cv.setUint32(20,dataB.length,true); cv.setUint32(24,dataB.length,true); cv.setUint16(28,nameB.length,true); cv.setUint32(42,offset,true);
+    cv.setUint32(0,0x02014b50,true); cv.setUint16(4,20,true); cv.setUint16(6,10,true); cv.setUint16(8,0,true); cv.setUint16(12,dosTime,true); cv.setUint16(14,dosDate,true); cv.setUint32(16,crc,true); cv.setUint32(20,dataB.length,true); cv.setUint32(24,dataB.length,true); cv.setUint16(28,nameB.length,true); cv.setUint32(42,offset,true);
     ch.set(nameB, 46); centralParts.push(ch); offset += lh.length + dataB.length;
   }
   const cdSize = centralParts.reduce((s,p)=>s+p.length, 0), eocd = new Uint8Array(22), ev = new DataView(eocd.buffer);
