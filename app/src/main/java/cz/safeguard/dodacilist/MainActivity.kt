@@ -37,6 +37,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.Normalizer
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -266,8 +267,8 @@ class MainActivity : AppCompatActivity() {
                     val payload = JSONObject(payloadJson)
                     val note = payload.optJSONObject("note") ?: JSONObject()
                     val settings = payload.optJSONObject("settings") ?: JSONObject()
-                    val dlNumber = note.optString("number", "DL").ifBlank { "DL" }
-                    val safeFileName = dlNumber.replace(Regex("[^a-zA-Z0-9._-]"), "_") + ".pdf"
+                    val safeBase = buildSafeBaseName(note)
+                    val safeFileName = "$safeBase.pdf"
 
                     val pdfDir = File(cacheDir, "pdfs").apply { mkdirs() }
                     pdfDir.listFiles()?.forEach { if (it.isFile) it.delete() }
@@ -285,8 +286,8 @@ class MainActivity : AppCompatActivity() {
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "application/pdf"
                             putExtra(Intent.EXTRA_STREAM, uri)
-                            putExtra(Intent.EXTRA_SUBJECT, dlNumber)
-                            putExtra(Intent.EXTRA_TEXT, dlNumber)
+                            putExtra(Intent.EXTRA_SUBJECT, safeBase)
+                            putExtra(Intent.EXTRA_TEXT, safeBase)
                             clipData = ClipData.newRawUri(safeFileName, uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
@@ -313,8 +314,8 @@ class MainActivity : AppCompatActivity() {
                     val payload = JSONObject(payloadJson)
                     val note = payload.optJSONObject("note") ?: JSONObject()
                     val settings = payload.optJSONObject("settings") ?: JSONObject()
-                    val dlNumber = note.optString("number", "DL").ifBlank { "DL" }
-                    val safeFileName = dlNumber.replace(Regex("[^a-zA-Z0-9._-]"), "_") + ".xlsx"
+                    val safeBase = buildSafeBaseName(note)
+                    val safeFileName = "$safeBase.xlsx"
 
                     val excelDir = File(cacheDir, "excels").apply { mkdirs() }
                     excelDir.listFiles()?.forEach { if (it.isFile) it.delete() }
@@ -332,8 +333,8 @@ class MainActivity : AppCompatActivity() {
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                             putExtra(Intent.EXTRA_STREAM, uri)
-                            putExtra(Intent.EXTRA_SUBJECT, dlNumber)
-                            putExtra(Intent.EXTRA_TEXT, dlNumber)
+                            putExtra(Intent.EXTRA_SUBJECT, safeBase)
+                            putExtra(Intent.EXTRA_TEXT, safeBase)
                             clipData = ClipData.newRawUri(safeFileName, uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
@@ -412,8 +413,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun buildSafeBaseName(note: JSONObject): String {
+        val pco = note.optString("pco", "").ifBlank { note.optString("orderNum", "") }.trim()
+        val custName = note.optJSONObject("customer")?.optString("name", "")?.trim() ?: ""
+        val dateStr = note.optString("date", "").trim()
+        val raw = when {
+            pco.isNotEmpty() && custName.isNotEmpty() -> "DL_PCO_${pco}_${custName.take(22)}"
+            pco.isNotEmpty() -> "DL_PCO_$pco"
+            custName.isNotEmpty() -> "DL_${custName.take(25)}"
+            dateStr.isNotEmpty() -> "DL_$dateStr"
+            else -> "Dodaci_list"
+        }
+        val ascii = Normalizer.normalize(raw, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+        return ascii
+            .replace(Regex("[/\\\\]"), "-")
+            .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            .replace(Regex("_+"), "_")
+            .trim('_')
+            .ifBlank { "Dodaci_list" }
+    }
+
     private fun generateDeliveryNoteXlsx(note: JSONObject, settings: JSONObject, outFile: File) {
-        val dlNumber = note.optString("number", "")
         val dateStr = formatDateCz(note.optString("date", ""))
         val pcoStr = note.optString("pco", "").ifBlank { note.optString("orderNum", "") }
 
@@ -460,15 +480,15 @@ class MainActivity : AppCompatActivity() {
 
         fun formulaCell(ref: String, style: Int, formula: String): String = """<c r="$ref" s="$style"><f>$formula</f></c>"""
 
-        // Row 1: Nadpis + cislo DL
-        merges.add("A1:D1")
+        // Row 1: Nadpis (bez cisla DL)
+        merges.add("A1:F1")
         rowsXml.append("""<row r="1" ht="26" customHeight="1">""")
         rowsXml.append(strCell("A1", 1, "DODACÍ LIST"))
         rowsXml.append(emptyCell("B1", 1))
         rowsXml.append(emptyCell("C1", 1))
         rowsXml.append(emptyCell("D1", 1))
-        rowsXml.append(strCell("E1", 9, "číslo:"))
-        rowsXml.append(strCell("F1", 9, dlNumber))
+        rowsXml.append(emptyCell("E1", 1))
+        rowsXml.append(emptyCell("F1", 1))
         rowsXml.append("</row>")
 
         // Row 2: Mezera
@@ -769,15 +789,13 @@ class MainActivity : AppCompatActivity() {
             val strokeThick = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 1.5f }
             val strokeThin = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(68, 68, 68); style = Paint.Style.STROKE; strokeWidth = 0.6f }
             val fillGrayHeader = Paint().apply { color = Color.rgb(230, 230, 230); style = Paint.Style.FILL }
-            val fillGrayNum = Paint().apply { color = Color.rgb(239, 239, 239); style = Paint.Style.FILL }
             val fillStripe = Paint().apply { color = Color.rgb(247, 247, 247); style = Paint.Style.FILL }
             val fillWhite = Paint().apply { color = Color.WHITE; style = Paint.Style.FILL }
 
             val tpRegular = { sz: Float -> TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = sz; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL) } }
             val tpBold = { sz: Float -> TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = sz; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) } }
-            val tpItalic = { sz: Float -> TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = sz; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC) } }
 
-            // 1. Horni hlavicka + volitelne logo
+            // 1. Horni hlavicka + volitelne logo (bez cisla DL)
             val logoBmp = decodeDataUrlBitmap(settings.optString("companyLogo", ""))
             val hasLogo = logoBmp != null && logoBmp.width > 0 && logoBmp.height > 0
             var titleX = left
@@ -793,21 +811,7 @@ class MainActivity : AppCompatActivity() {
                 titleX = left + lw + 10f
             }
 
-            val dlNumber = note.optString("number", "")
-            canvas.drawText("DODACÍ LIST", titleX, y + 19f, tpBold(if (hasLogo) 17.5f else 19f))
-
-            val numBoxW = 140f
-            val numBoxH = 22f
-            val numBoxX = right - numBoxW
-            val numBoxY = y + 2f
-            canvas.drawRect(numBoxX, numBoxY, right, numBoxY + numBoxH, fillGrayNum)
-            canvas.drawRect(numBoxX, numBoxY, right, numBoxY + numBoxH, strokeThick)
-
-            val pNumLabel = tpItalic(9.5f).apply { textAlign = Paint.Align.RIGHT }
-            canvas.drawText("číslo:", numBoxX - 7f, numBoxY + 15f, pNumLabel)
-
-            val pNumVal = tpBold(11f).apply { textAlign = Paint.Align.CENTER }
-            canvas.drawText(dlNumber, numBoxX + numBoxW / 2f, numBoxY + 15.5f, pNumVal)
+            canvas.drawText("DODACÍ LIST", titleX, y + 19f, tpBold(if (hasLogo) 18f else 19.5f))
             y += 30f
 
             // 2. Dodavatel a Odberatel
@@ -877,7 +881,7 @@ class MainActivity : AppCompatActivity() {
             drawLabelValue(canvas, "Číslo PCO: ", pcoStr, left + halfW + 2f, y + 9f, tpRegular(9.5f), tpBold(9.5f))
             y += 15f
 
-            // 4. Tabulka polozek (6 sloupcu BEZ DPH - shodna s Excelem)
+            // 4. Tabulka polozek (6 sloupcu BEZ DPH)
             val colRatios = floatArrayOf(0.06f, 0.43f, 0.10f, 0.08f, 0.16f, 0.17f)
             val colWidths = colRatios.map { it * contentW }.toFloatArray()
             val colStarts = FloatArray(colWidths.size + 1).apply {
@@ -990,7 +994,6 @@ class MainActivity : AppCompatActivity() {
                 y = 28f
             }
 
-            // Radek CELKEM BEZ DPH
             canvas.drawRect(left, y, right, y + totalRowH, fillGrayHeader)
             canvas.drawLine(left, y, right, y, strokeThick)
             canvas.drawLine(left, y + totalRowH, right, y + totalRowH, strokeThick)
@@ -1006,7 +1009,6 @@ class MainActivity : AppCompatActivity() {
             }
             y += totalRowH
 
-            // Spodni box (Poznamka + Predani vlevo | Podpisy vpravo)
             canvas.drawRect(left, y, right, y + bottomH, fillWhite)
             canvas.drawLine(left, y + bottomH, right, y + bottomH, strokeThick)
             canvas.drawLine(left, y, left, y + bottomH, strokeThick)
