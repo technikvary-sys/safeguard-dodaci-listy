@@ -625,7 +625,6 @@ class MainActivity : AppCompatActivity() {
 
         val sheetXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
   <sheetViews><sheetView workbookViewId="0"/></sheetViews>
   <sheetFormatPr defaultRowHeight="18"/>
   <cols>
@@ -638,9 +637,8 @@ class MainActivity : AppCompatActivity() {
   </cols>
   <sheetData>$rowsXml</sheetData>
   <mergeCells count="${merges.size}">$mergesXml</mergeCells>
-  <printOptions horizontalCentered="1"/>
-  <pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>
-  <pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>
+  <pageMargins left="0.35" right="0.35" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>
+  <pageSetup paperSize="9" scale="68" orientation="landscape"/>
 </worksheet>"""
 
         val contentTypesXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -779,6 +777,7 @@ class MainActivity : AppCompatActivity() {
             val tpBold = { sz: Float -> TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = sz; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) } }
             val tpItalic = { sz: Float -> TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = sz; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC) } }
 
+            // 1. Horni hlavicka + volitelne logo
             val logoBmp = decodeDataUrlBitmap(settings.optString("companyLogo", ""))
             val hasLogo = logoBmp != null && logoBmp.width > 0 && logoBmp.height > 0
             var titleX = left
@@ -811,6 +810,7 @@ class MainActivity : AppCompatActivity() {
             canvas.drawText(dlNumber, numBoxX + numBoxW / 2f, numBoxY + 15.5f, pNumVal)
             y += 30f
 
+            // 2. Dodavatel a Odberatel
             val halfW = contentW / 2f
             val pad = 8f
             val partyTextW = (halfW - pad * 2).toInt()
@@ -870,13 +870,15 @@ class MainActivity : AppCompatActivity() {
 
             y += partiesH + 6f
 
+            // 3. Datum vystaveni a PCO
             val dateStr = formatDateCz(note.optString("date", ""))
             val pcoStr = note.optString("pco", "").ifBlank { note.optString("orderNum", "") }
             drawLabelValue(canvas, "Datum vystavení: ", dateStr, left + 2f, y + 9f, tpRegular(9.5f), tpBold(9.5f))
             drawLabelValue(canvas, "Číslo PCO: ", pcoStr, left + halfW + 2f, y + 9f, tpRegular(9.5f), tpBold(9.5f))
             y += 15f
 
-            val colRatios = floatArrayOf(0.06f, 0.41f, 0.09f, 0.07f, 0.08f, 0.14f, 0.15f)
+            // 4. Tabulka polozek (6 sloupcu BEZ DPH - shodna s Excelem)
+            val colRatios = floatArrayOf(0.06f, 0.43f, 0.10f, 0.08f, 0.16f, 0.17f)
             val colWidths = colRatios.map { it * contentW }.toFloatArray()
             val colStarts = FloatArray(colWidths.size + 1).apply {
                 this[0] = left
@@ -893,8 +895,8 @@ class MainActivity : AppCompatActivity() {
                 for (i in 1 until colWidths.size) {
                     c.drawLine(colStarts[i], startY, colStarts[i], startY + hdrH, strokeThin)
                 }
-                val titles = arrayOf("Pol.", "Druh dodávky", "Počet", "Jedn.", "% DPH", "Cena za j.\nbez DPH", "Cena celkem\ns DPH")
-                val hdrPaint = tpBold(8.2f)
+                val titles = arrayOf("Pol.", "Druh dodávky", "Počet", "Jedn.", "Cena za j.\nbez DPH", "Cena celkem\nbez DPH")
+                val hdrPaint = tpBold(8.4f)
                 for (i in titles.indices) {
                     val lay = makeLayout(titles[i], hdrPaint, max(10, (colWidths[i] - 4f).toInt()), Layout.Alignment.ALIGN_CENTER)
                     val ty = startY + (hdrH - lay.height) / 2f
@@ -910,15 +912,15 @@ class MainActivity : AppCompatActivity() {
             var baseTotal = 0.0
             var anyPriced = false
 
-            val cellTextPaint = tpRegular(8.5f)
-            val cellCenterPaint = tpRegular(8.5f).apply { textAlign = Paint.Align.CENTER }
-            val cellRightPaint = tpRegular(8.5f).apply { textAlign = Paint.Align.RIGHT }
+            val cellTextPaint = tpRegular(8.8f)
+            val cellCenterPaint = tpRegular(8.8f).apply { textAlign = Paint.Align.CENTER }
+            val cellRightPaint = tpRegular(8.8f).apply { textAlign = Paint.Align.RIGHT }
 
             for (i in 0 until totalRows) {
                 val it = if (i < items.length()) items.optJSONObject(i) else null
                 val name = it?.optString("name", "") ?: ""
                 val nameLay = if (name.isNotBlank()) makeLayout(name, cellTextPaint, max(20, (colWidths[1] - 8f).toInt())) else null
-                val rowH = max(17.5f, (nameLay?.height ?: 0) + 6f)
+                val rowH = max(18.5f, (nameLay?.height ?: 0) + 6f)
 
                 if (y + rowH > bottomLimit - 10f) {
                     pdf.finishPage(page)
@@ -946,10 +948,12 @@ class MainActivity : AppCompatActivity() {
                     val qty = it.optDouble("qty", 0.0)
                     val unit = it.optString("unit", "")
                     val price = parseOptionalDouble(it, "price")
-                    if (price != null) {
-                        baseTotal += ((qty * price) * 100.0).roundToInt() / 100.0
+                    val lineTotal = if (price != null) {
+                        val lt = ((qty * price) * 100.0).roundToInt() / 100.0
+                        baseTotal = ((baseTotal + lt) * 100.0).roundToInt() / 100.0
                         anyPriced = true
-                    }
+                        lt
+                    } else null
 
                     val textBaseY = y + rowH / 2f + 3f
                     canvas.drawText("${i + 1}", (colStarts[0] + colStarts[1]) / 2f, textBaseY, cellCenterPaint)
@@ -958,31 +962,27 @@ class MainActivity : AppCompatActivity() {
                     }
                     canvas.drawText(fmtNum(qty), (colStarts[2] + colStarts[3]) / 2f, textBaseY, cellCenterPaint)
                     canvas.drawText(unit, (colStarts[3] + colStarts[4]) / 2f, textBaseY, cellCenterPaint)
-                    if (price != null) {
-                        canvas.drawText(fmtKc(price), colStarts[6] - 4f, textBaseY, cellRightPaint)
+                    if (price != null && lineTotal != null) {
+                        canvas.drawText(fmtKc(price), colStarts[5] - 4f, textBaseY, cellRightPaint)
+                        canvas.drawText(fmtKc(lineTotal), colStarts[6] - 4f, textBaseY, cellRightPaint)
                     }
                 }
                 y += rowH
             }
 
-            val leftColW = contentW * 0.59f
+            // 5. Radek CELKEM BEZ DPH + spodni cast (poznamka, predani, podpisy)
+            val totalRowH = 22f
+            val leftColW = contentW * 0.56f
             val splitX = left + leftColW
             val rightColW = contentW - leftColW
 
             val rawNote = note.optString("note", "").trim()
-            val noteText = when {
-                rawNote.isNotEmpty() -> rawNote
-                anyPriced -> "Dohodnutá cena bez DPH celkem: ${fmtKc(baseTotal)}"
-                else -> ""
-            }
-            val noteLay = makeLayout("Poznámka: $noteText", tpRegular(8.5f), (leftColW - 12f).toInt())
-            val noteBoxH = max(24f, noteLay.height + 10f)
-            val vatH = 15f + 3 * 14f
-            val handoverH = 34f
-            val totalRowH = 28f
-            val bottomH = max(vatH + noteBoxH + handoverH, totalRowH + 78f)
+            val noteLay = makeLayout("Poznámka: $rawNote", tpRegular(8.8f), (leftColW - 12f).toInt())
+            val noteBoxH = max(28f, noteLay.height + 10f)
+            val handoverH = 38f
+            val bottomH = max(noteBoxH + handoverH, 82f)
 
-            if (y + bottomH > bottomLimit) {
+            if (y + totalRowH + bottomH > bottomLimit) {
                 pdf.finishPage(page)
                 pageNum++
                 page = pdf.startPage(PdfDocument.PageInfo.Builder(pageW, pageH, pageNum).create())
@@ -990,67 +990,61 @@ class MainActivity : AppCompatActivity() {
                 y = 28f
             }
 
-            canvas.drawRect(left, y, right, y + bottomH, fillWhite)
+            // Radek CELKEM BEZ DPH
+            canvas.drawRect(left, y, right, y + totalRowH, fillGrayHeader)
             canvas.drawLine(left, y, right, y, strokeThick)
+            canvas.drawLine(left, y + totalRowH, right, y + totalRowH, strokeThick)
+            canvas.drawLine(left, y, left, y + totalRowH, strokeThick)
+            canvas.drawLine(right, y, right, y + totalRowH, strokeThick)
+            canvas.drawLine(colStarts[5], y, colStarts[5], y + totalRowH, strokeThin)
+
+            val totalLblP = tpBold(9.5f).apply { textAlign = Paint.Align.RIGHT }
+            canvas.drawText("CELKEM BEZ DPH", colStarts[5] - 8f, y + 14.5f, totalLblP)
+            if (anyPriced) {
+                val totalValP = tpBold(9.5f).apply { textAlign = Paint.Align.RIGHT }
+                canvas.drawText(fmtKc(baseTotal), right - 4f, y + 14.5f, totalValP)
+            }
+            y += totalRowH
+
+            // Spodni box (Poznamka + Predani vlevo | Podpisy vpravo)
+            canvas.drawRect(left, y, right, y + bottomH, fillWhite)
             canvas.drawLine(left, y + bottomH, right, y + bottomH, strokeThick)
             canvas.drawLine(left, y, left, y + bottomH, strokeThick)
             canvas.drawLine(right, y, right, y + bottomH, strokeThick)
             canvas.drawLine(splitX, y, splitX, y + bottomH, strokeThick)
 
-            val vatCols = floatArrayOf(left, left + leftColW * 0.24f, left + leftColW * 0.66f, splitX)
-            canvas.drawRect(left, y, splitX, y + 15f, fillGrayHeader)
-            canvas.drawLine(left, y + 15f, splitX, y + 15f, strokeThin)
-            for (r in 1..3) {
-                val ry = y + 15f + r * 14f
-                canvas.drawLine(left, ry, splitX, ry, if (r == 3) strokeThick else strokeThin)
-            }
-            canvas.drawLine(vatCols[1], y, vatCols[1], y + vatH, strokeThin)
-            canvas.drawLine(vatCols[2], y, vatCols[2], y + vatH, strokeThin)
-            val vatHdrP = tpBold(7.8f).apply { textAlign = Paint.Align.CENTER }
-            canvas.drawText("DPH %", (vatCols[0] + vatCols[1]) / 2f, y + 10.5f, vatHdrP)
-            canvas.drawText("Celkem Kč bez DPH", (vatCols[1] + vatCols[2]) / 2f, y + 10.5f, vatHdrP)
-            canvas.drawText("DPH Kč", (vatCols[2] + vatCols[3]) / 2f, y + 10.5f, vatHdrP)
+            drawLayout(canvas, noteLay, left + 6f, y + 5f)
+            val handY = y + bottomH - handoverH
+            canvas.drawLine(left, handY, splitX, handY, strokeThin)
 
-            val noteY = y + vatH
-            drawLayout(canvas, noteLay, left + 6f, noteY + 5f)
-            canvas.drawLine(left, noteY + noteBoxH, splitX, noteY + noteBoxH, strokeThin)
-
-            val handY = noteY + noteBoxH
             val handHalf = leftColW / 2f
             val spz = note.optString("spz", "")
             val prevzal = note.optString("prevzal", "")
             val expedoval = note.optString("expedoval", "")
             val handDate = formatDateCz(note.optString("handoverDate", ""))
 
-            drawLabelValue(canvas, "SPZ: ", spz, left + 6f, handY + 12f, tpRegular(8.5f), tpBold(8.5f))
-            drawLabelValue(canvas, "Převzal: ", prevzal, left + handHalf + 4f, handY + 12f, tpRegular(8.5f), tpBold(8.5f))
-            drawLabelValue(canvas, "Expedoval: ", expedoval, left + 6f, handY + 26f, tpRegular(8.5f), tpBold(8.5f))
-            drawLabelValue(canvas, "Datum předání: ", handDate, left + handHalf + 4f, handY + 26f, tpRegular(8.5f), tpBold(8.5f))
+            drawLabelValue(canvas, "SPZ: ", spz, left + 6f, handY + 13f, tpRegular(8.8f), tpBold(8.8f))
+            drawLabelValue(canvas, "Převzal: ", prevzal, left + handHalf + 4f, handY + 13f, tpRegular(8.8f), tpBold(8.8f))
+            drawLabelValue(canvas, "Expedoval: ", expedoval, left + 6f, handY + 29f, tpRegular(8.8f), tpBold(8.8f))
+            drawLabelValue(canvas, "Datum předání: ", handDate, left + handHalf + 4f, handY + 29f, tpRegular(8.8f), tpBold(8.8f))
 
-            val totSplitX = splitX + rightColW * 0.46f
-            canvas.drawRect(splitX, y, totSplitX, y + totalRowH, fillGrayHeader)
-            canvas.drawLine(totSplitX, y, totSplitX, y + totalRowH, strokeThin)
-            canvas.drawLine(splitX, y + totalRowH, right, y + totalRowH, strokeThick)
-            canvas.drawText("K úhradě", splitX + 6f, y + 17.5f, tpBold(9.5f))
-
-            val sigY = y + totalRowH
             val sigHalf = rightColW / 2f
             val sigMidX = splitX + sigHalf
-            canvas.drawLine(sigMidX, sigY, sigMidX, y + bottomH, strokeThin)
+            canvas.drawLine(sigMidX, y, sigMidX, y + bottomH, strokeThin)
 
-            canvas.drawText("Podpis dodavatele:", splitX + 5f, sigY + 11f, tpRegular(7.8f))
-            canvas.drawText("Podpis odběratele:", sigMidX + 5f, sigY + 11f, tpRegular(7.8f))
+            canvas.drawText("Podpis dodavatele:", splitX + 6f, y + 12f, tpRegular(8f))
+            canvas.drawText("Podpis odběratele:", sigMidX + 6f, y + 12f, tpRegular(8f))
 
             val includeSup = note.optBoolean("includeSupplierSig", true)
             val supBmp = if (includeSup) decodeDataUrlBitmap(settings.optString("supplierSignature", "")) else null
             val custBmp = decodeDataUrlBitmap(note.optString("signature", ""))
 
             if (supBmp != null) {
-                drawBitmapFit(canvas, supBmp, RectF(splitX + 5f, sigY + 14f, sigMidX - 5f, y + bottomH - 5f), blackPaint)
+                drawBitmapFit(canvas, supBmp, RectF(splitX + 6f, y + 16f, sigMidX - 6f, y + bottomH - 6f), blackPaint)
                 supBmp.recycle()
             }
             if (custBmp != null) {
-                drawBitmapFit(canvas, custBmp, RectF(sigMidX + 5f, sigY + 14f, right - 5f, y + bottomH - 5f), blackPaint)
+                drawBitmapFit(canvas, custBmp, RectF(sigMidX + 6f, y + 16f, right - 6f, y + bottomH - 6f), blackPaint)
                 custBmp.recycle()
             }
 
