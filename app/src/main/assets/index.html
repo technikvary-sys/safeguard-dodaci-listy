@@ -68,6 +68,11 @@
   .list-card-actions { display:flex; gap:6px; flex-shrink:0; }
 
   .hist-summary { background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:9px 12px; font-size:13px; color:var(--dark); margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+  .hist-sec-title { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.4px; color:#475569; margin:12px 2px 8px; display:flex; justify-content:space-between; align-items:center; }
+  .hist-month-group { margin-bottom:8px; }
+  .hist-month-hdr { width:100%; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:11px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:pointer; font-family:inherit; text-align:left; color:var(--dark); }
+  .hist-month-hdr.open { background:var(--peach); border-color:#d97706; border-radius:10px 10px 0 0; }
+  .hist-month-body { border:1px solid #cbd5e1; border-top:none; border-radius:0 0 10px 10px; padding:8px; background:#f8fafc; }
   .hist-card { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:12px; margin-bottom:8px; }
   .hist-card-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
   .hist-card-actions { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:9px; }
@@ -426,6 +431,8 @@
 const STORAGE_KEY = "safeguard_dl_app_v4";
 const DRAFT_KEY = "safeguard_dl_draft_v1";
 const MONTH_NAMES = ["Leden","Únor","Březen","Duben","Květen","Červen","Červenec","Srpen","Září","Říjen","Listopad","Prosinec"];
+let expandedHistMonths = new Set();
+
 function defaultData() {
   return {
     settings: {
@@ -456,7 +463,15 @@ function defaultData() {
 }
 let db = defaultData(), currentNote = null;
 
-const todayISO = () => new Date().toISOString().slice(0,10);
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+};
+const getCutoff30ISO = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - 30);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+};
 const formatDateCz = iso => { if(!iso) return ""; const p = iso.split("-"); return p.length===3 ? `${+p[2]}.${+p[1]}.${p[0]}` : iso; };
 const hasPrice = v => v !== "" && v !== null && v !== undefined && !isNaN(Number(v));
 const round2 = n => Math.round((Number(n)||0)*100)/100;
@@ -949,9 +964,15 @@ function saveCurrentDeliveryNote(toast) {
   persist(); saveDraft(); if(toast) alert("Dodací list uložen do historie.");
 }
 
+function formatMonthLabel(ym) {
+  if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return "Bez data";
+  const [y, m] = ym.split("-");
+  return `${MONTH_NAMES[Number(m)-1] || m} ${y}`;
+}
+
 function populateHistoryMonths() {
   const sel = document.getElementById("histMonthFilter");
-  const prev = sel.value || "ALL";
+  const prev = sel.value || "RECENT_AND_MONTHS";
   const monthsSet = new Set();
   const curYm = todayISO().slice(0, 7);
   monthsSet.add(curYm);
@@ -959,58 +980,135 @@ function populateHistoryMonths() {
     if (n.date && /^\d{4}-\d{2}/.test(n.date)) monthsSet.add(n.date.slice(0, 7));
   });
   const sorted = Array.from(monthsSet).sort().reverse();
-  sel.innerHTML = `<option value="ALL">Všechny měsíce</option>` + sorted.map(ym => {
-    const [y, m] = ym.split("-");
-    const label = `${MONTH_NAMES[Number(m)-1] || m} ${y}${ym === curYm ? " (tento měsíc)" : ""}`;
-    return `<option value="${ym}">${label}</option>`;
-  }).join("");
-  sel.value = sorted.includes(prev) ? prev : "ALL";
+  sel.innerHTML =
+    `<option value="RECENT_AND_MONTHS">Posledních 30 dní + měsíce</option>` +
+    `<option value="LAST30">Jen posledních 30 dní</option>` +
+    `<option value="ALL">Všechny dodáky (v kuse)</option>` +
+    sorted.map(ym => {
+      const label = `${formatMonthLabel(ym)}${ym === curYm ? " (tento měsíc)" : ""}`;
+      return `<option value="${ym}">${label}</option>`;
+    }).join("");
+  const valid = ["RECENT_AND_MONTHS", "LAST30", "ALL", ...sorted];
+  sel.value = valid.includes(prev) ? prev : "RECENT_AND_MONTHS";
+}
+
+function calcNotesTotals(arr) {
+  let hod = 0, km = 0;
+  arr.forEach(n => {
+    (n.items || []).forEach(it => {
+      const val = Number(it.qty) || 0;
+      if (it.unit === "hod") hod = round2(hod + val);
+      else if (it.unit === "km") km = round2(km + val);
+    });
+  });
+  return { hod, km };
+}
+
+function sortNotesNewest(arr) {
+  return arr.slice().sort((a, b) => {
+    const da = a.date || "", db_ = b.date || "";
+    if (da !== db_) return db_.localeCompare(da);
+    return String(b.id || "").localeCompare(String(a.id || ""));
+  });
+}
+
+function renderHistCardHtml(n) {
+  const pco = n.pco || n.orderNum || "";
+  const title = pco ? `PCO ${esc(pco)} — ${esc(n.customer?.name||"Bez odběratele")}` : esc(n.customer?.name||"Bez odběratele");
+  return `<div class="hist-card">
+    <div class="hist-card-top">
+      <div class="list-card-main">
+        <div class="list-card-title">${title}</div>
+        <div class="list-card-sub">${formatDateCz(n.date)} • ${(n.items||[]).length} položek</div>
+      </div>
+      <button class="btn btn-danger btn-xs" data-id="${esc(n.id)}" onclick="deleteNoteFromHistory(this.dataset.id)">✕</button>
+    </div>
+    <div class="hist-card-actions">
+      <button class="btn btn-outline btn-sm" data-id="${esc(n.id)}" onclick="loadNoteFromHistory(this.dataset.id)">Otevřít</button>
+      <button class="btn btn-outline btn-sm" data-id="${esc(n.id)}" onclick="duplicateNoteFromHistory(this.dataset.id)">📋 Kopie</button>
+      <button class="btn btn-orange btn-sm" data-id="${esc(n.id)}" onclick="shareNotePdfById(this.dataset.id)">📤 PDF</button>
+      <button class="btn btn-outline btn-sm" style="border-color:#16a34a;color:#15803d;" data-id="${esc(n.id)}" onclick="shareNoteExcelById(this.dataset.id)">📊 Excel</button>
+    </div>
+  </div>`;
+}
+
+function toggleHistMonth(ym) {
+  if (expandedHistMonths.has(ym)) expandedHistMonths.delete(ym);
+  else expandedHistMonths.add(ym);
+  renderHistory();
 }
 
 function renderHistory() {
-  const ym = document.getElementById("histMonthFilter").value || "ALL";
-  const q = (histSearch.value||"").toLowerCase();
-  const list = db.notes.filter(n => {
-    if (ym !== "ALL" && !(n.date||"").startsWith(ym)) return false;
-    return (n.pco||n.orderNum||"").toLowerCase().includes(q) ||
-      (n.customer?.name||"").toLowerCase().includes(q) ||
-      formatDateCz(n.date).toLowerCase().includes(q);
-  });
+  const mode = document.getElementById("histMonthFilter").value || "RECENT_AND_MONTHS";
+  const q = (histSearch.value||"").trim().toLowerCase();
+  const cutoff30 = getCutoff30ISO();
 
-  let sumHod = 0, sumKm = 0;
-  list.forEach(n => {
-    (n.items || []).forEach(it => {
-      const val = Number(it.qty) || 0;
-      if (it.unit === "hod") sumHod = round2(sumHod + val);
-      else if (it.unit === "km") sumKm = round2(sumKm + val);
-    });
-  });
+  const matchesSearch = n => !q ||
+    (n.pco||n.orderNum||"").toLowerCase().includes(q) ||
+    (n.customer?.name||"").toLowerCase().includes(q) ||
+    formatDateCz(n.date).toLowerCase().includes(q);
 
+  if (mode === "RECENT_AND_MONTHS") {
+    const searched = sortNotesNewest(db.notes.filter(matchesSearch));
+    const recent = searched.filter(n => !n.date || n.date >= cutoff30);
+    const older = searched.filter(n => n.date && n.date < cutoff30);
+
+    const recTot = calcNotesTotals(recent);
+    histSummary.innerHTML = `
+      <span>Posledních 30 dní: <strong>${recent.length}</strong></span>
+      <span>Práce: <strong>${fmtNum(recTot.hod)} hod</strong></span>
+      <span>Cesta: <strong>${fmtNum(recTot.km)} km</strong></span>
+    `;
+
+    let html = `<div class="hist-sec-title"><span>Posledních 30 dní</span><span>${recent.length} listů</span></div>`;
+    html += recent.length
+      ? recent.map(renderHistCardHtml).join("")
+      : `<p style="color:#64748b;font-size:13px;margin:4px 0 12px;">Za posledních 30 dní nejsou žádné dodací listy.</p>`;
+
+    if (older.length) {
+      const groups = new Map();
+      older.forEach(n => {
+        const ym = (n.date && /^\d{4}-\d{2}/.test(n.date)) ? n.date.slice(0, 7) : "0000-00";
+        if (!groups.has(ym)) groups.set(ym, []);
+        groups.get(ym).push(n);
+      });
+      const yms = Array.from(groups.keys()).sort().reverse();
+      html += `<div class="hist-sec-title"><span>Starší podle měsíců</span><span>${older.length} listů</span></div>`;
+      html += yms.map(ym => {
+        const arr = groups.get(ym);
+        const tot = calcNotesTotals(arr);
+        const isOpen = q !== "" || expandedHistMonths.has(ym);
+        const label = ym === "0000-00" ? "Bez data" : formatMonthLabel(ym);
+        return `<div class="hist-month-group">
+          <button type="button" class="hist-month-hdr ${isOpen ? "open" : ""}" data-ym="${esc(ym)}" onclick="toggleHistMonth(this.dataset.ym)">
+            <strong>${isOpen ? "▼" : "▶"} ${esc(label)}</strong>
+            <span style="font-size:12px;color:#475569;"><strong>${arr.length}</strong> • ${fmtNum(tot.hod)} hod • ${fmtNum(tot.km)} km</span>
+          </button>
+          ${isOpen ? `<div class="hist-month-body">${arr.map(renderHistCardHtml).join("")}</div>` : ""}
+        </div>`;
+      }).join("");
+    }
+    historyList.innerHTML = html;
+    return;
+  }
+
+  const list = sortNotesNewest(db.notes.filter(n => {
+    if (!matchesSearch(n)) return false;
+    if (mode === "LAST30") return !n.date || n.date >= cutoff30;
+    if (mode === "ALL") return true;
+    return (n.date || "").startsWith(mode);
+  }));
+
+  const tot = calcNotesTotals(list);
   histSummary.innerHTML = `
     <span>Dodáků: <strong>${list.length}</strong></span>
-    <span>Práce: <strong>${fmtNum(sumHod)} hod</strong></span>
-    <span>Cesta: <strong>${fmtNum(sumKm)} km</strong></span>
+    <span>Práce: <strong>${fmtNum(tot.hod)} hod</strong></span>
+    <span>Cesta: <strong>${fmtNum(tot.km)} km</strong></span>
   `;
 
-  historyList.innerHTML = list.length ? list.map(n=>{
-    const pco = n.pco || n.orderNum || "";
-    const title = pco ? `PCO ${esc(pco)} — ${esc(n.customer?.name||"Bez odběratele")}` : esc(n.customer?.name||"Bez odběratele");
-    return `<div class="hist-card">
-      <div class="hist-card-top">
-        <div class="list-card-main">
-          <div class="list-card-title">${title}</div>
-          <div class="list-card-sub">${formatDateCz(n.date)} • ${(n.items||[]).length} položek</div>
-        </div>
-        <button class="btn btn-danger btn-xs" data-id="${esc(n.id)}" onclick="deleteNoteFromHistory(this.dataset.id)">✕</button>
-      </div>
-      <div class="hist-card-actions">
-        <button class="btn btn-outline btn-sm" data-id="${esc(n.id)}" onclick="loadNoteFromHistory(this.dataset.id)">Otevřít</button>
-        <button class="btn btn-outline btn-sm" data-id="${esc(n.id)}" onclick="duplicateNoteFromHistory(this.dataset.id)">📋 Kopie</button>
-        <button class="btn btn-orange btn-sm" data-id="${esc(n.id)}" onclick="shareNotePdfById(this.dataset.id)">📤 PDF</button>
-        <button class="btn btn-outline btn-sm" style="border-color:#16a34a;color:#15803d;" data-id="${esc(n.id)}" onclick="shareNoteExcelById(this.dataset.id)">📊 Excel</button>
-      </div>
-    </div>`;
-  }).join("") : `<p style="color:#64748b;">Žádné dodací listy pro vybraný filtr.</p>`;
+  historyList.innerHTML = list.length
+    ? list.map(renderHistCardHtml).join("")
+    : `<p style="color:#64748b;">Žádné dodací listy pro vybraný filtr.</p>`;
 }
 
 function shareNotePdfById(id) {
