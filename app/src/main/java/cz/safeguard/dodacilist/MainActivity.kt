@@ -41,6 +41,8 @@ import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -264,8 +266,8 @@ class MainActivity : AppCompatActivity() {
                     val payload = JSONObject(payloadJson)
                     val note = payload.optJSONObject("note") ?: JSONObject()
                     val settings = payload.optJSONObject("settings") ?: JSONObject()
-                    val dlNumber = note.optString("number", "export").ifBlank { "export" }
-                    val safeFileName = "Dodaci_list_" + dlNumber.replace(Regex("[^a-zA-Z0-9._-]"), "_") + ".pdf"
+                    val dlNumber = note.optString("number", "DL").ifBlank { "DL" }
+                    val safeFileName = dlNumber.replace(Regex("[^a-zA-Z0-9._-]"), "_") + ".pdf"
 
                     val pdfDir = File(cacheDir, "pdfs").apply { mkdirs() }
                     pdfDir.listFiles()?.forEach { if (it.isFile) it.delete() }
@@ -283,12 +285,12 @@ class MainActivity : AppCompatActivity() {
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "application/pdf"
                             putExtra(Intent.EXTRA_STREAM, uri)
-                            putExtra(Intent.EXTRA_SUBJECT, "Dodací list $dlNumber")
-                            putExtra(Intent.EXTRA_TEXT, "Dodací list $dlNumber")
+                            putExtra(Intent.EXTRA_SUBJECT, dlNumber)
+                            putExtra(Intent.EXTRA_TEXT, dlNumber)
                             clipData = ClipData.newRawUri(safeFileName, uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
-                        val chooser = Intent.createChooser(shareIntent, "Sdílet dodací list (PDF)")
+                        val chooser = Intent.createChooser(shareIntent, "Sdílet PDF ($safeFileName)")
                         chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         startActivity(chooser)
                     }
@@ -297,6 +299,53 @@ class MainActivity : AppCompatActivity() {
                         Toast.makeText(
                             this@MainActivity,
                             "Nepodařilo se vytvořit PDF: ${e.message ?: "chyba"}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun shareExcel(payloadJson: String) {
+            Thread {
+                try {
+                    val payload = JSONObject(payloadJson)
+                    val note = payload.optJSONObject("note") ?: JSONObject()
+                    val settings = payload.optJSONObject("settings") ?: JSONObject()
+                    val dlNumber = note.optString("number", "DL").ifBlank { "DL" }
+                    val safeFileName = dlNumber.replace(Regex("[^a-zA-Z0-9._-]"), "_") + ".xlsx"
+
+                    val excelDir = File(cacheDir, "excels").apply { mkdirs() }
+                    excelDir.listFiles()?.forEach { if (it.isFile) it.delete() }
+                    val excelFile = File(excelDir, safeFileName)
+
+                    generateDeliveryNoteXlsx(note, settings, excelFile)
+
+                    val uri = FileProvider.getUriForFile(
+                        this@MainActivity,
+                        "${packageName}.fileprovider",
+                        excelFile
+                    )
+
+                    runOnUiThread {
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_SUBJECT, dlNumber)
+                            putExtra(Intent.EXTRA_TEXT, dlNumber)
+                            clipData = ClipData.newRawUri(safeFileName, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        val chooser = Intent.createChooser(shareIntent, "Sdílet Excel ($safeFileName)")
+                        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        startActivity(chooser)
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Nepodařilo se vytvořit Excel: ${e.message ?: "chyba"}",
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -363,6 +412,325 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun generateDeliveryNoteXlsx(note: JSONObject, settings: JSONObject, outFile: File) {
+        val dlNumber = note.optString("number", "")
+        val dateStr = formatDateCz(note.optString("date", ""))
+        val pcoStr = note.optString("pco", "").ifBlank { note.optString("orderNum", "") }
+
+        val supName = settings.optString("companyName", "")
+        val supAddr = settings.optString("companyAddress", "")
+        val supContact = settings.optString("companyContact", "")
+        val supIco = settings.optString("companyIco", "")
+        val supDic = if (settings.optBoolean("showDic", false)) settings.optString("companyDic", "") else ""
+
+        val supBlock = buildString {
+            append(supName)
+            if (supAddr.isNotBlank()) append("\n$supAddr")
+            if (supContact.isNotBlank()) append("\n$supContact")
+            append("\nIČ: $supIco")
+            if (supDic.isNotBlank()) append("   DIČ: $supDic")
+        }
+
+        val cust = note.optJSONObject("customer") ?: JSONObject()
+        val custName = cust.optString("name", "").ifBlank { "—" }
+        val custAddr = cust.optString("address", "")
+        val custIco = cust.optString("ico", "")
+        val custDic = cust.optString("dic", "")
+
+        val custBlock = buildString {
+            append(custName)
+            if (custAddr.isNotBlank()) append("\n$custAddr")
+            if (custIco.isNotBlank()) append("\nIČ: $custIco")
+            if (custDic.isNotBlank()) append(if (custIco.isNotBlank()) "   DIČ: $custDic" else "\nDIČ: $custDic")
+        }
+
+        val items = note.optJSONArray("items") ?: JSONArray()
+        val totalRows = max(12, items.length())
+
+        val merges = mutableListOf<String>()
+        val rowsXml = StringBuilder()
+
+        fun strCell(ref: String, style: Int, value: String): String {
+            return """<c r="$ref" s="$style" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(value)}</t></is></c>"""
+        }
+
+        fun emptyCell(ref: String, style: Int): String = """<c r="$ref" s="$style"/>"""
+
+        fun numCell(ref: String, style: Int, value: String): String = """<c r="$ref" s="$style"><v>$value</v></c>"""
+
+        fun formulaCell(ref: String, style: Int, formula: String): String = """<c r="$ref" s="$style"><f>$formula</f></c>"""
+
+        merges.add("A1:D1")
+        rowsXml.append("""<row r="1" ht="26" customHeight="1">""")
+        rowsXml.append(strCell("A1", 1, "DODACÍ LIST"))
+        rowsXml.append(emptyCell("B1", 1))
+        rowsXml.append(emptyCell("C1", 1))
+        rowsXml.append(emptyCell("D1", 1))
+        rowsXml.append(strCell("E1", 9, "Číslo DL:"))
+        rowsXml.append(strCell("F1", 9, dlNumber))
+        rowsXml.append("</row>")
+
+        rowsXml.append("""<row r="2" ht="8" customHeight="1"/>""")
+
+        merges.add("A3:C3")
+        merges.add("D3:F3")
+        rowsXml.append("""<row r="3" ht="20" customHeight="1">""")
+        rowsXml.append(strCell("A3", 8, "DODAVATEL"))
+        rowsXml.append(emptyCell("B3", 8))
+        rowsXml.append(emptyCell("C3", 8))
+        rowsXml.append(strCell("D3", 8, "ODBĚRATEL"))
+        rowsXml.append(emptyCell("E3", 8))
+        rowsXml.append(emptyCell("F3", 8))
+        rowsXml.append("</row>")
+
+        merges.add("A4:C4")
+        merges.add("D4:F4")
+        rowsXml.append("""<row r="4" ht="72" customHeight="1">""")
+        rowsXml.append(strCell("A4", 10, supBlock))
+        rowsXml.append(emptyCell("B4", 10))
+        rowsXml.append(emptyCell("C4", 10))
+        rowsXml.append(strCell("D4", 10, custBlock))
+        rowsXml.append(emptyCell("E4", 10))
+        rowsXml.append(emptyCell("F4", 10))
+        rowsXml.append("</row>")
+
+        merges.add("A5:C5")
+        merges.add("D5:F5")
+        rowsXml.append("""<row r="5" ht="20" customHeight="1">""")
+        rowsXml.append(strCell("A5", 4, "Datum vystavení: $dateStr"))
+        rowsXml.append(emptyCell("B5", 4))
+        rowsXml.append(emptyCell("C5", 4))
+        rowsXml.append(strCell("D5", 4, "Číslo PCO: $pcoStr"))
+        rowsXml.append(emptyCell("E5", 4))
+        rowsXml.append(emptyCell("F5", 4))
+        rowsXml.append("</row>")
+
+        rowsXml.append("""<row r="6" ht="8" customHeight="1"/>""")
+
+        rowsXml.append("""<row r="7" ht="28" customHeight="1">""")
+        rowsXml.append(strCell("A7", 3, "Pol."))
+        rowsXml.append(strCell("B7", 3, "Druh dodávky"))
+        rowsXml.append(strCell("C7", 3, "Počet"))
+        rowsXml.append(strCell("D7", 3, "Jedn."))
+        rowsXml.append(strCell("E7", 3, "Cena za j.\nbez DPH"))
+        rowsXml.append(strCell("F7", 3, "Cena celkem\nbez DPH"))
+        rowsXml.append("</row>")
+
+        val firstItemRow = 8
+        for (i in 0 until totalRows) {
+            val r = firstItemRow + i
+            val it = if (i < items.length()) items.optJSONObject(i) else null
+            rowsXml.append("""<row r="$r" ht="20" customHeight="1">""")
+            if (it != null) {
+                val name = it.optString("name", "")
+                val qty = it.optDouble("qty", 0.0)
+                val unit = it.optString("unit", "")
+                val price = parseOptionalDouble(it, "price")
+                val qtyXml = if (qty % 1.0 == 0.0) qty.toLong().toString() else String.format(Locale.US, "%.2f", qty)
+
+                rowsXml.append(numCell("A$r", 5, "${i + 1}"))
+                rowsXml.append(strCell("B$r", 4, name))
+                rowsXml.append(numCell("C$r", 5, qtyXml))
+                rowsXml.append(strCell("D$r", 5, unit))
+                if (price != null) {
+                    rowsXml.append(numCell("E$r", 6, String.format(Locale.US, "%.2f", price)))
+                } else {
+                    rowsXml.append(emptyCell("E$r", 6))
+                }
+            } else {
+                rowsXml.append(emptyCell("A$r", 5))
+                rowsXml.append(emptyCell("B$r", 4))
+                rowsXml.append(emptyCell("C$r", 5))
+                rowsXml.append(emptyCell("D$r", 5))
+                rowsXml.append(emptyCell("E$r", 6))
+            }
+            rowsXml.append(formulaCell("F$r", 6, "IF(OR(C$r=&quot;&quot;,E$r=&quot;&quot;),&quot;&quot;,ROUND(C$r*E$r,2))"))
+            rowsXml.append("</row>")
+        }
+
+        val lastItemRow = firstItemRow + totalRows - 1
+        val totalRow = lastItemRow + 1
+        merges.add("A$totalRow:E$totalRow")
+        rowsXml.append("""<row r="$totalRow" ht="22" customHeight="1">""")
+        rowsXml.append(strCell("A$totalRow", 8, "CELKEM BEZ DPH"))
+        rowsXml.append(emptyCell("B$totalRow", 8))
+        rowsXml.append(emptyCell("C$totalRow", 8))
+        rowsXml.append(emptyCell("D$totalRow", 8))
+        rowsXml.append(emptyCell("E$totalRow", 8))
+        rowsXml.append(formulaCell("F$totalRow", 7, "SUM(F$firstItemRow:F$lastItemRow)"))
+        rowsXml.append("</row>")
+
+        val spacerRow = totalRow + 1
+        rowsXml.append("""<row r="$spacerRow" ht="8" customHeight="1"/>""")
+
+        val noteRow = spacerRow + 1
+        val rawNote = note.optString("note", "").trim()
+        merges.add("A$noteRow:F$noteRow")
+        rowsXml.append("""<row r="$noteRow" ht="30" customHeight="1">""")
+        rowsXml.append(strCell("A$noteRow", 10, "Poznámka: $rawNote"))
+        rowsXml.append(emptyCell("B$noteRow", 10))
+        rowsXml.append(emptyCell("C$noteRow", 10))
+        rowsXml.append(emptyCell("D$noteRow", 10))
+        rowsXml.append(emptyCell("E$noteRow", 10))
+        rowsXml.append(emptyCell("F$noteRow", 10))
+        rowsXml.append("</row>")
+
+        val handRow1 = noteRow + 1
+        val handRow2 = noteRow + 2
+        val spz = note.optString("spz", "")
+        val prevzal = note.optString("prevzal", "")
+        val expedoval = note.optString("expedoval", "")
+        val handDate = formatDateCz(note.optString("handoverDate", ""))
+
+        merges.add("A$handRow1:C$handRow1")
+        merges.add("D$handRow1:F$handRow1")
+        rowsXml.append("""<row r="$handRow1" ht="20" customHeight="1">""")
+        rowsXml.append(strCell("A$handRow1", 4, "SPZ vozidla: $spz"))
+        rowsXml.append(emptyCell("B$handRow1", 4))
+        rowsXml.append(emptyCell("C$handRow1", 4))
+        rowsXml.append(strCell("D$handRow1", 4, "Převzal: $prevzal"))
+        rowsXml.append(emptyCell("E$handRow1", 4))
+        rowsXml.append(emptyCell("F$handRow1", 4))
+        rowsXml.append("</row>")
+
+        merges.add("A$handRow2:C$handRow2")
+        merges.add("D$handRow2:F$handRow2")
+        rowsXml.append("""<row r="$handRow2" ht="20" customHeight="1">""")
+        rowsXml.append(strCell("A$handRow2", 4, "Expedoval: $expedoval"))
+        rowsXml.append(emptyCell("B$handRow2", 4))
+        rowsXml.append(emptyCell("C$handRow2", 4))
+        rowsXml.append(strCell("D$handRow2", 4, "Datum předání: $handDate"))
+        rowsXml.append(emptyCell("E$handRow2", 4))
+        rowsXml.append(emptyCell("F$handRow2", 4))
+        rowsXml.append("</row>")
+
+        val mergesXml = merges.joinToString("") { """<mergeCell ref="$it"/>""" }
+
+        val sheetXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetViews><sheetView workbookViewId="0"/></sheetViews>
+  <sheetFormatPr defaultRowHeight="18"/>
+  <cols>
+    <col min="1" max="1" width="6" customWidth="1"/>
+    <col min="2" max="2" width="42" customWidth="1"/>
+    <col min="3" max="3" width="10" customWidth="1"/>
+    <col min="4" max="4" width="8" customWidth="1"/>
+    <col min="5" max="5" width="18" customWidth="1"/>
+    <col min="6" max="6" width="19" customWidth="1"/>
+  </cols>
+  <sheetData>$rowsXml</sheetData>
+  <mergeCells count="${merges.size}">$mergesXml</mergeCells>
+  <pageSetup paperSize="9" orientation="portrait"/>
+</worksheet>"""
+
+        val contentTypesXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>"""
+
+        val rootRelsXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>"""
+
+        val workbookXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>
+    <sheet name="Dodací list" sheetId="1" r:id="rId1"/>
+  </sheets>
+</workbook>"""
+
+        val workbookRelsXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>"""
+
+        val stylesXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts count="1">
+    <numFmt numFmtId="164" formatCode="#,##0.00&quot; Kč&quot;"/>
+  </numFmts>
+  <fonts count="3">
+    <font><sz val="10"/><name val="Arial"/></font>
+    <font><b/><sz val="10"/><name val="Arial"/></font>
+    <font><b/><sz val="15"/><name val="Arial"/></font>
+  </fonts>
+  <fills count="3">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE6E6E6"/><bgColor indexed="64"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border>
+      <left style="thin"><color rgb="FF000000"/></left>
+      <right style="thin"><color rgb="FF000000"/></right>
+      <top style="thin"><color rgb="FF000000"/></top>
+      <bottom style="thin"><color rgb="FF000000"/></bottom>
+      <diagonal/>
+    </border>
+  </borders>
+  <cellStyleXfs count="1">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
+  </cellStyleXfs>
+  <cellXfs count="11">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
+  </cellXfs>
+  <cellStyles count="1">
+    <cellStyle name="Normal" xfId="0" builtinId="0"/>
+  </cellStyles>
+</styleSheet>"""
+
+        ZipOutputStream(FileOutputStream(outFile)).use { zos ->
+            fun addEntry(path: String, content: String) {
+                zos.putNextEntry(ZipEntry(path))
+                zos.write(content.toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
+            addEntry("[Content_Types].xml", contentTypesXml)
+            addEntry("_rels/.rels", rootRelsXml)
+            addEntry("xl/workbook.xml", workbookXml)
+            addEntry("xl/_rels/workbook.xml.rels", workbookRelsXml)
+            addEntry("xl/styles.xml", stylesXml)
+            addEntry("xl/worksheets/sheet1.xml", sheetXml)
+        }
+    }
+
+    private fun xmlEsc(s: String): String {
+        val sb = StringBuilder(s.length)
+        for (ch in s) {
+            when (ch) {
+                '&' -> sb.append("&amp;")
+                '<' -> sb.append("&lt;")
+                '>' -> sb.append("&gt;")
+                '"' -> sb.append("&quot;")
+                '\'' -> sb.append("&apos;")
+                else -> {
+                    val code = ch.code
+                    if (code == 0x9 || code == 0xA || code == 0xD || code >= 0x20) {
+                        sb.append(ch)
+                    }
+                }
+            }
+        }
+        return sb.toString()
+    }
+
     private fun generateDeliveryNotePdf(note: JSONObject, settings: JSONObject, outFile: File) {
         val pageW = 595
         val pageH = 842
@@ -390,7 +758,6 @@ class MainActivity : AppCompatActivity() {
             val tpBold = { sz: Float -> TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = sz; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) } }
             val tpItalic = { sz: Float -> TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = sz; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC) } }
 
-            // 1. Horni hlavicka + volitelne logo
             val logoBmp = decodeDataUrlBitmap(settings.optString("companyLogo", ""))
             val hasLogo = logoBmp != null && logoBmp.width > 0 && logoBmp.height > 0
             var titleX = left
@@ -423,7 +790,6 @@ class MainActivity : AppCompatActivity() {
             canvas.drawText(dlNumber, numBoxX + numBoxW / 2f, numBoxY + 15.5f, pNumVal)
             y += 30f
 
-            // 2. Dodavatel a Odberatel
             val halfW = contentW / 2f
             val pad = 8f
             val partyTextW = (halfW - pad * 2).toInt()
@@ -483,14 +849,12 @@ class MainActivity : AppCompatActivity() {
 
             y += partiesH + 6f
 
-            // 3. Datum vystaveni a PCO
             val dateStr = formatDateCz(note.optString("date", ""))
             val pcoStr = note.optString("pco", "").ifBlank { note.optString("orderNum", "") }
             drawLabelValue(canvas, "Datum vystavení: ", dateStr, left + 2f, y + 9f, tpRegular(9.5f), tpBold(9.5f))
             drawLabelValue(canvas, "Číslo PCO: ", pcoStr, left + halfW + 2f, y + 9f, tpRegular(9.5f), tpBold(9.5f))
             y += 15f
 
-            // 4. Tabulka polozek
             val colRatios = floatArrayOf(0.06f, 0.41f, 0.09f, 0.07f, 0.08f, 0.14f, 0.15f)
             val colWidths = colRatios.map { it * contentW }.toFloatArray()
             val colStarts = FloatArray(colWidths.size + 1).apply {
@@ -580,7 +944,6 @@ class MainActivity : AppCompatActivity() {
                 y += rowH
             }
 
-            // 5. Spodni cast (DPH tabulka, poznamka, predani, K uhrade, podpisy)
             val leftColW = contentW * 0.59f
             val splitX = left + leftColW
             val rightColW = contentW - leftColW
