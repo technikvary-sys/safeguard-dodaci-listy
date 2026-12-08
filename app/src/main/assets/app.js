@@ -883,14 +883,14 @@ async function downloadExcelWeb(note, settings) {
         margins: { left: 0.35, right: 0.35, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }
       }
     });
-    ws.columns = [{ width: 6 }, { width: 40 }, { width: 9 }, { width: 8 }, { width: 16 }, { width: 17 }];
+    [6, 40, 9, 8, 16, 17].forEach((w, idx) => { ws.getColumn(idx + 1).width = w; });
 
     const thin = { style: "thin", color: { argb: "FF000000" } };
     const borderAll = { top: thin, left: thin, bottom: thin, right: thin };
     const grayFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE6E6E6" } };
     const fontReg = { name: "Arial", size: 10 };
     const fontBold = { name: "Arial", size: 10, bold: true };
-    const kcFmt = '#,##0.00" Kč"';
+    const numFmt = "#,##0.00";
 
     const styleRange = (r1, c1, r2, c2, opt) => {
       for (let r = r1; r <= r2; r++) {
@@ -905,30 +905,30 @@ async function downloadExcelWeb(note, settings) {
       }
     };
 
-    ws.mergeCells("A1:F1");
     ws.getRow(1).height = 26;
     ws.getCell("A1").value = "DODACÍ LIST";
     styleRange(1, 1, 1, 6, { font: { name: "Arial", size: 15, bold: true }, alignment: { vertical: "middle" } });
+    ws.mergeCells("A1:F1");
     ws.getRow(2).height = 8;
 
-    ws.mergeCells("A3:B3"); ws.mergeCells("C3:F3");
     ws.getRow(3).height = 20;
     ws.getCell("A3").value = "DODAVATEL:"; ws.getCell("C3").value = "ODBĚRATEL:";
     styleRange(3, 1, 3, 6, { font: fontBold, fill: grayFill, border: borderAll, alignment: { horizontal: "left", vertical: "middle" } });
+    ws.mergeCells("A3:B3"); ws.mergeCells("C3:F3");
 
-    ws.mergeCells("A4:B4"); ws.mergeCells("C4:F4");
     ws.getRow(4).height = 78;
     ws.getCell("A4").value = supLines.join("\n"); ws.getCell("C4").value = custLines.join("\n");
     styleRange(4, 1, 4, 6, { font: fontReg, border: borderAll, alignment: { horizontal: "left", vertical: "top", wrapText: true } });
+    ws.mergeCells("A4:B4"); ws.mergeCells("C4:F4");
 
-    ws.mergeCells("A5:B5"); ws.mergeCells("C5:F5");
     ws.getRow(5).height = 20;
     ws.getCell("A5").value = "Datum vystavení: " + dateStr; ws.getCell("C5").value = "Číslo PCO: " + pcoStr;
     styleRange(5, 1, 5, 6, { font: fontReg, border: borderAll, alignment: { horizontal: "left", vertical: "middle" } });
+    ws.mergeCells("A5:B5"); ws.mergeCells("C5:F5");
     ws.getRow(6).height = 8;
 
     ws.getRow(7).height = 28;
-    ["Pol.", "Druh dodávky", "Počet", "Jedn.", "Cena za j.\nbez DPH", "Cena celkem\nbez DPH"].forEach((t, idx) => {
+    ["Pol.", "Druh dodávky", "Počet", "Jedn.", "Cena za j.\nbez DPH (Kč)", "Cena celkem\nbez DPH (Kč)"].forEach((t, idx) => {
       ws.getCell(7, idx + 1).value = t;
     });
     styleRange(7, 1, 7, 6, { font: fontBold, fill: grayFill, border: borderAll, alignment: { horizontal: "center", vertical: "middle", wrapText: true } });
@@ -945,50 +945,54 @@ async function downloadExcelWeb(note, settings) {
       ws.getCell(r, 2).alignment = { horizontal: "left", vertical: "middle", wrapText: true };
       ws.getCell(r, 3).alignment = { horizontal: "center", vertical: "middle" };
       ws.getCell(r, 4).alignment = { horizontal: "center", vertical: "middle" };
-      ws.getCell(r, 5).alignment = { horizontal: "right", vertical: "middle" }; ws.getCell(r, 5).numFmt = kcFmt;
-      ws.getCell(r, 6).alignment = { horizontal: "right", vertical: "middle" }; ws.getCell(r, 6).numFmt = kcFmt;
+      ws.getCell(r, 5).alignment = { horizontal: "right", vertical: "middle" }; ws.getCell(r, 5).numFmt = numFmt;
+      ws.getCell(r, 6).alignment = { horizontal: "right", vertical: "middle" }; ws.getCell(r, 6).numFmt = numFmt;
 
-      let lineRes = "";
       if (it) {
         const qty = Number(it.qty) || 0;
         ws.getCell(r, 1).value = i + 1;
         ws.getCell(r, 2).value = it.name || "";
         ws.getCell(r, 3).value = qty;
         ws.getCell(r, 4).value = it.unit || "";
+        let lineRes = 0;
         if (hasPrice(it.price)) {
           const pr = Number(it.price);
           ws.getCell(r, 5).value = pr;
           lineRes = round2(qty * pr);
           sumTotal = round2(sumTotal + lineRes);
         }
+        ws.getCell(r, 6).value = { formula: `ROUND(C${r}*E${r},2)`, result: lineRes };
       }
-      ws.getCell(r, 6).value = { formula: `IF(OR(C${r}="",E${r}=""),"",ROUND(C${r}*E${r},2))`, result: lineRes };
     }
 
     const lastItemRow = firstItemRow + totalRows - 1, totalRow = lastItemRow + 1;
-    ws.mergeCells(`A${totalRow}:E${totalRow}`);
     ws.getRow(totalRow).height = 24;
-    ws.getCell(totalRow, 1).value = "CELKEM BEZ DPH";
+    ws.getCell(totalRow, 1).value = "CELKEM BEZ DPH (Kč)";
     styleRange(totalRow, 1, totalRow, 5, { font: fontBold, fill: grayFill, border: borderAll, alignment: { horizontal: "right", vertical: "middle" } });
+    ws.mergeCells(`A${totalRow}:E${totalRow}`);
     ws.getCell(totalRow, 6).value = { formula: `SUM(F${firstItemRow}:F${lastItemRow})`, result: sumTotal };
-    styleRange(totalRow, 6, totalRow, 6, { font: fontBold, fill: grayFill, border: borderAll, alignment: { horizontal: "right", vertical: "middle" }, numFmt: kcFmt });
+    styleRange(totalRow, 6, totalRow, 6, { font: fontBold, fill: grayFill, border: borderAll, alignment: { horizontal: "right", vertical: "middle" }, numFmt: numFmt });
 
     const noteRow = totalRow + 1, h1 = noteRow + 1, h2 = noteRow + 2, sigR = noteRow + 3;
-    ws.mergeCells(`A${noteRow}:F${noteRow}`); ws.getRow(noteRow).height = 28;
+    ws.getRow(noteRow).height = 28;
     ws.getCell(noteRow, 1).value = "Poznámka: " + (n.note || "");
     styleRange(noteRow, 1, noteRow, 6, { font: fontReg, border: borderAll, alignment: { horizontal: "left", vertical: "top", wrapText: true } });
+    ws.mergeCells(`A${noteRow}:F${noteRow}`);
 
-    ws.mergeCells(`A${h1}:B${h1}`); ws.mergeCells(`C${h1}:F${h1}`); ws.getRow(h1).height = 22;
+    ws.getRow(h1).height = 22;
     ws.getCell(h1, 1).value = "SPZ vozidla: " + (n.spz || ""); ws.getCell(h1, 3).value = "Převzal: " + (n.prevzal || "");
     styleRange(h1, 1, h1, 6, { font: fontReg, border: borderAll, alignment: { horizontal: "left", vertical: "middle" } });
+    ws.mergeCells(`A${h1}:B${h1}`); ws.mergeCells(`C${h1}:F${h1}`);
 
-    ws.mergeCells(`A${h2}:B${h2}`); ws.mergeCells(`C${h2}:F${h2}`); ws.getRow(h2).height = 22;
+    ws.getRow(h2).height = 22;
     ws.getCell(h2, 1).value = "Expedoval: " + (n.expedoval || ""); ws.getCell(h2, 3).value = "Datum předání: " + formatDateCz(n.handoverDate || "");
     styleRange(h2, 1, h2, 6, { font: fontReg, border: borderAll, alignment: { horizontal: "left", vertical: "middle" } });
+    ws.mergeCells(`A${h2}:B${h2}`); ws.mergeCells(`C${h2}:F${h2}`);
 
-    ws.mergeCells(`A${sigR}:B${sigR}`); ws.mergeCells(`C${sigR}:F${sigR}`); ws.getRow(sigR).height = 52;
+    ws.getRow(sigR).height = 52;
     ws.getCell(sigR, 1).value = "Podpis dodavatele:"; ws.getCell(sigR, 3).value = "Podpis odběratele:";
     styleRange(sigR, 1, sigR, 6, { font: fontReg, border: borderAll, alignment: { horizontal: "left", vertical: "top" } });
+    ws.mergeCells(`A${sigR}:B${sigR}`); ws.mergeCells(`C${sigR}:F${sigR}`);
 
     const buf = await wb.xlsx.writeBuffer();
     const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
