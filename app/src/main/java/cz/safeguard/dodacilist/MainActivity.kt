@@ -532,7 +532,7 @@ class MainActivity : AppCompatActivity() {
             .replace(Regex("[/\\\\]"), "-")
             .replace(Regex("[^a-zA-Z0-9._-]"), "_")
             .replace(Regex("_+"), "_")
-            .trim('_')
+            .trim('_', '.', '-')
             .ifBlank { "Dodaci_list" }
     }
 
@@ -583,7 +583,9 @@ class MainActivity : AppCompatActivity() {
 
         fun numCell(ref: String, style: Int, value: String): String = """<c r="$ref" s="$style"><v>$value</v></c>"""
 
-        fun formulaCell(ref: String, style: Int, formula: String): String = """<c r="$ref" s="$style"><f>$formula</f></c>"""
+        fun formulaValCell(ref: String, style: Int, formula: String, cachedVal: String): String {
+            return """<c r="$ref" s="$style"><f>$formula</f><v>$cachedVal</v></c>"""
+        }
 
         merges.add("A1:F1")
         rowsXml.append("""<row r="1" ht="26" customHeight="1">""")
@@ -637,11 +639,12 @@ class MainActivity : AppCompatActivity() {
         rowsXml.append(strCell("B7", 3, "Druh dodávky"))
         rowsXml.append(strCell("C7", 3, "Počet"))
         rowsXml.append(strCell("D7", 3, "Jedn."))
-        rowsXml.append(strCell("E7", 3, "Cena za j.\nbez DPH"))
-        rowsXml.append(strCell("F7", 3, "Cena celkem\nbez DPH"))
+        rowsXml.append(strCell("E7", 3, "Cena za j.\nbez DPH (Kč)"))
+        rowsXml.append(strCell("F7", 3, "Cena celkem\nbez DPH (Kč)"))
         rowsXml.append("</row>")
 
         val firstItemRow = 8
+        var sumTotal = 0.0
         for (i in 0 until totalRows) {
             val r = firstItemRow + i
             val it = if (i < items.length()) items.optJSONObject(i) else null
@@ -652,6 +655,11 @@ class MainActivity : AppCompatActivity() {
                 val unit = it.optString("unit", "")
                 val price = parseOptionalDouble(it, "price")
                 val qtyXml = if (qty % 1.0 == 0.0) qty.toLong().toString() else String.format(Locale.US, "%.2f", qty)
+                val lineRes = if (price != null) {
+                    val lt = ((qty * price) * 100.0).roundToInt() / 100.0
+                    sumTotal = ((sumTotal + lt) * 100.0).roundToInt() / 100.0
+                    lt
+                } else 0.0
 
                 rowsXml.append(numCell("A$r", 5, "${i + 1}"))
                 rowsXml.append(strCell("B$r", 4, name))
@@ -662,14 +670,15 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     rowsXml.append(emptyCell("E$r", 6))
                 }
+                rowsXml.append(formulaValCell("F$r", 6, "ROUND(C$r*E$r,2)", String.format(Locale.US, "%.2f", lineRes)))
             } else {
                 rowsXml.append(emptyCell("A$r", 5))
                 rowsXml.append(emptyCell("B$r", 4))
                 rowsXml.append(emptyCell("C$r", 5))
                 rowsXml.append(emptyCell("D$r", 5))
                 rowsXml.append(emptyCell("E$r", 6))
+                rowsXml.append(emptyCell("F$r", 6))
             }
-            rowsXml.append(formulaCell("F$r", 6, "IF(OR(C$r=&quot;&quot;,E$r=&quot;&quot;),&quot;&quot;,ROUND(C$r*E$r,2))"))
             rowsXml.append("</row>")
         }
 
@@ -677,12 +686,12 @@ class MainActivity : AppCompatActivity() {
         val totalRow = lastItemRow + 1
         merges.add("A$totalRow:E$totalRow")
         rowsXml.append("""<row r="$totalRow" ht="24" customHeight="1">""")
-        rowsXml.append(strCell("A$totalRow", 11, "CELKEM BEZ DPH"))
+        rowsXml.append(strCell("A$totalRow", 11, "CELKEM BEZ DPH (Kč)"))
         rowsXml.append(emptyCell("B$totalRow", 11))
         rowsXml.append(emptyCell("C$totalRow", 11))
         rowsXml.append(emptyCell("D$totalRow", 11))
         rowsXml.append(emptyCell("E$totalRow", 11))
-        rowsXml.append(formulaCell("F$totalRow", 7, "SUM(F$firstItemRow:F$lastItemRow)"))
+        rowsXml.append(formulaValCell("F$totalRow", 7, "SUM(F$firstItemRow:F$lastItemRow)", String.format(Locale.US, "%.2f", sumTotal)))
         rowsXml.append("</row>")
 
         val noteRow = totalRow + 1
@@ -742,6 +751,7 @@ class MainActivity : AppCompatActivity() {
 
         val sheetXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <dimension ref="A1:F$sigRow"/>
   <sheetViews><sheetView workbookViewId="0"/></sheetViews>
   <sheetFormatPr defaultRowHeight="18"/>
   <cols>
@@ -760,7 +770,7 @@ class MainActivity : AppCompatActivity() {
 
         val contentTypesXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
   <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
@@ -774,9 +784,11 @@ class MainActivity : AppCompatActivity() {
 
         val workbookXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <bookViews><workbookView/></bookViews>
   <sheets>
     <sheet name="Dodací list" sheetId="1" r:id="rId1"/>
   </sheets>
+  <calcPr calcId="124519" fullCalcOnLoad="1"/>
 </workbook>"""
 
         val workbookRelsXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -787,9 +799,6 @@ class MainActivity : AppCompatActivity() {
 
         val stylesXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <numFmts count="1">
-    <numFmt numFmtId="164" formatCode="#,##0.00&quot; Kč&quot;"/>
-  </numFmts>
   <fonts count="3">
     <font><sz val="10"/><name val="Arial"/></font>
     <font><b/><sz val="10"/><name val="Arial"/></font>
@@ -820,8 +829,8 @@ class MainActivity : AppCompatActivity() {
     <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-    <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
-    <xf numFmtId="164" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="4" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="4" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
@@ -830,6 +839,7 @@ class MainActivity : AppCompatActivity() {
   <cellStyles count="1">
     <cellStyle name="Normal" xfId="0" builtinId="0"/>
   </cellStyles>
+  <dxfs count="0"/>
 </styleSheet>"""
 
         ZipOutputStream(FileOutputStream(outFile)).use { zos ->
