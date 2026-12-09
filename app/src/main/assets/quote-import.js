@@ -8,7 +8,7 @@ function parseCzNum(raw) {
 }
 
 function cleanQuoteCustomerText(lines) {
-  const skip = /^(cctv|ezs|pzts|ezs\s*\/\s*cctv|cenov[áa]\s+kalkulace|zabezpe[čc]ovac[íi]ho|safeguard|a\.s\.|uveden[áa]\s+cena)/i;
+  const skip = /^(cctv|ezs|pzts|ezs\s*\/\s*cctv|cenov[áa]\s+kalkulace|zabezpe[čc]ovac[íi]ho|syst[ée]mu|safeguard|a\.s\.|uveden[áa]\s+cena)/i;
   const kept = lines
     .map(s => s.trim())
     .filter(s => s && !skip.test(s) && !/\bkč\b/i.test(s) && !/^\d[\d\s.,]*$/.test(s));
@@ -68,13 +68,13 @@ window.parseQuoteExcel = async function(buf) {
     const typ = cellText(row.getCell(colTyp));
     const low = (popis + " " + typ).toLowerCase();
     if (low.includes("cena celkem za") || low.includes("celková cena")) break;
+
+    const inst = parseCzNum(cellText(row.getCell(colCenaInst)));
+    if (inst && inst > 0) totalInst = round2(totalInst + inst);
     if (!popis && !typ) continue;
 
     const qty = parseCzNum(cellText(row.getCell(colKus)));
     const price = parseCzNum(cellText(row.getCell(colCenaKus)));
-    const inst = parseCzNum(cellText(row.getCell(colCenaInst)));
-    if (inst && inst > 0) totalInst = round2(totalInst + inst);
-
     const name = (popis && typ) ? `${popis} (${typ})` : (popis || typ);
     items.push({ name, qty: (qty && qty > 0) ? round2(qty) : 1, unit: "ks", price: price !== null ? round2(price) : "" });
   }
@@ -96,10 +96,14 @@ window.parseQuotePdf = async function(buf) {
     if (rawItems.length > 0) sawAnyText = true;
 
     let hdrY = null, minHdrY = null;
-    const popisHit = rawItems.find(it => /\bpopis\b/i.test(it.str) && rawItems.some(o => Math.abs(o.y - it.y) <= 24 && /\btyp\b|kus/i.test(o.str)));
+    const popisHit = rawItems.find(it => /\bpopis\b/i.test(it.str) && rawItems.some(o => Math.abs(o.y - it.y) <= 20 && /\btyp\b|kus/i.test(o.str)));
     if (popisHit) {
       hdrY = popisHit.y;
-      const hdrItems = rawItems.filter(it => Math.abs(it.y - hdrY) <= 26);
+      const hdrItems = rawItems.filter(it =>
+        it.y <= hdrY + 10 &&
+        it.y >= hdrY - 20 &&
+        /popis|typ|kus|\/m|cena|materi|celkem|instal/i.test(it.str)
+      );
       minHdrY = Math.min(...hdrItems.map(it => it.y));
       const xPopis = popisHit.cx;
       const xTyp = hdrItems.find(it => /\btyp\b/i.test(it.str))?.cx || (xPopis + 140);
@@ -124,7 +128,7 @@ window.parseQuotePdf = async function(buf) {
     }
     if (!colBounds) continue;
 
-    const maxY = minHdrY !== null ? minHdrY - 4 : vp.height;
+    const maxY = minHdrY !== null ? minHdrY - 2 : vp.height;
     const footItem = rawItems.find(it => it.y < maxY && /cena\s+celkem\s+za\s+polo|celkov[áa]\s+cena/i.test(it.str));
     const minY = footItem ? footItem.y + 4 : 0;
 
@@ -145,13 +149,15 @@ window.parseQuotePdf = async function(buf) {
         else if (it.cx < colBounds.b5) cols[4].push(it.str);
         else cols[5].push(it.str);
       });
+      const inst = parseCzNum(cols[5].join(""));
+      if (inst && inst > 0) totalInst = round2(totalInst + inst);
+
       const popis = cols[0].join(" ").trim(), typ = cols[1].join(" ").trim();
       if (!popis && !typ) continue;
       if (/^(popis|typ|\/m|materiál|instalace)$/i.test(popis) && !cols[2].length) continue;
+
       const qty = parseCzNum(cols[2].join(""));
       const price = parseCzNum(cols[3].join(""));
-      const inst = parseCzNum(cols[5].join(""));
-      if (inst && inst > 0) totalInst = round2(totalInst + inst);
       const name = (popis && typ) ? `${popis} (${typ})` : (popis || typ);
       items.push({ name, qty: (qty && qty > 0) ? round2(qty) : 1, unit: "ks", price: price !== null ? round2(price) : "" });
     }
