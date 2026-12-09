@@ -33,21 +33,29 @@ window.parseQuoteExcel = async function(buf) {
     return v === null || v === undefined ? "" : String(v).trim();
   };
 
-  let hdrRow = -1, colPopis = 1, colTyp = 2, colKus = 3, colCenaKus = 4, colCenaInst = 6;
+  let hdrRow = -1, colPopis = 2, colTyp = 3, colKus = 4, colCenaKus = 5, colCenaInst = 7;
   for (let r = 1; r <= Math.min(35, ws.rowCount); r++) {
     const row = ws.getRow(r);
     let foundPopis = 0, foundTypOrKus = 0;
     row.eachCell({ includeEmpty: false }, (cell, cIdx) => {
       const t = cellText(cell).toLowerCase();
-      if (t.includes("popis") || t.includes("název")) foundPopis = cIdx;
+      if ((t.includes("popis") || t.includes("název")) && !t.includes("cena")) foundPopis = cIdx;
       if (t === "typ") colTyp = cIdx;
-      if (t.includes("kus") || t.includes("/m") || t.includes("počet")) { colKus = cIdx; foundTypOrKus = cIdx; }
-      if (t.includes("cena kus")) colCenaKus = cIdx;
+      if (!t.includes("cena") && (t.includes("kus") || t.includes("/m") || t.includes("počet"))) { colKus = cIdx; foundTypOrKus = cIdx; }
+      if (t.includes("cena") && t.includes("kus")) colCenaKus = cIdx;
       if (t.includes("instalace")) colCenaInst = cIdx;
     });
     if (foundPopis && (foundTypOrKus || colTyp)) { hdrRow = r; colPopis = foundPopis; break; }
   }
   if (hdrRow < 0) throw new Error("Hlavička tabulky (popis / typ / kusů) nebyla nalezena.");
+
+  if (hdrRow + 1 <= ws.rowCount) {
+    ws.getRow(hdrRow + 1).eachCell({ includeEmpty: false }, (cell, cIdx) => {
+      const t = cellText(cell).toLowerCase();
+      if (!t.includes("cena") && (t === "/m" || t.includes("kus"))) colKus = cIdx;
+      if (t.includes("instalace")) colCenaInst = cIdx;
+    });
+  }
 
   const custLines = [];
   for (let r = 1; r < hdrRow; r++) {
