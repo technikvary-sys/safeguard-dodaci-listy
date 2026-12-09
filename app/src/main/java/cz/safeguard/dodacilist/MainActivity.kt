@@ -174,11 +174,18 @@ class MainActivity : AppCompatActivity() {
                     this@MainActivity.filePathCallback?.onReceiveValue(null)
                     this@MainActivity.filePathCallback = filePathCallback
                     return try {
-                        val intent = fileChooserParams?.createIntent()
-                            ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                        val accept = fileChooserParams?.acceptTypes?.joinToString(",") ?: ""
+                        val intent = if (accept.contains("image")) {
+                            fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
                                 addCategory(Intent.CATEGORY_OPENABLE)
                                 type = "image/*"
                             }
+                        } else {
+                            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "*/*"
+                            }
+                        }
                         fileChooserLauncher.launch(intent)
                         true
                     } catch (_: Exception) {
@@ -633,12 +640,12 @@ class MainActivity : AppCompatActivity() {
         merges.add("A5:B5")
         merges.add("C5:F5")
         rowsXml.append("""<row r="5" ht="20" customHeight="1">""")
-        rowsXml.append(strCell("A5", 4, "Datum vystavení: $dateStr"))
-        rowsXml.append(emptyCell("B5", 4))
-        rowsXml.append(strCell("C5", 4, "Číslo PCO: $pcoStr"))
-        rowsXml.append(emptyCell("D5", 4))
-        rowsXml.append(emptyCell("E5", 4))
-        rowsXml.append(emptyCell("F5", 4))
+        rowsXml.append(strCell("A5", 12, "Datum vystavení: $dateStr"))
+        rowsXml.append(emptyCell("B5", 12))
+        rowsXml.append(strCell("C5", 12, "Číslo PCO: $pcoStr"))
+        rowsXml.append(emptyCell("D5", 12))
+        rowsXml.append(emptyCell("E5", 12))
+        rowsXml.append(emptyCell("F5", 12))
         rowsXml.append("</row>")
 
         rowsXml.append("""<row r="6" ht="8" customHeight="1"/>""")
@@ -785,7 +792,7 @@ class MainActivity : AppCompatActivity() {
 
         val contentTypesXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
   <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
@@ -798,7 +805,7 @@ class MainActivity : AppCompatActivity() {
         val rootRelsXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
-  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>
   <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>
 </Relationships>"""
 
@@ -855,7 +862,7 @@ class MainActivity : AppCompatActivity() {
   <cellStyleXfs count="1">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
   </cellStyleXfs>
-  <cellXfs count="12">
+  <cellXfs count="13">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
     <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
@@ -868,6 +875,7 @@ class MainActivity : AppCompatActivity() {
     <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
     <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
   </cellXfs>
   <cellStyles count="1">
     <cellStyle name="Normal" xfId="0" builtinId="0"/>
