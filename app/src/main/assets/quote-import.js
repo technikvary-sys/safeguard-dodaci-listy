@@ -90,9 +90,14 @@ window.parseQuotePdf = async function(buf) {
 
   for (let pNum = 1; pNum <= pdf.numPages; pNum++) {
     const page = await pdf.getPage(pNum), vp = page.getViewport({ scale: 1 }), tc = await page.getTextContent();
-    const rawItems = tc.items
-      .map(it => ({ str: (it.str || "").trim(), x: it.transform[4], y: it.transform[5], cx: it.transform[4] + (it.width || 0) / 2 }))
-      .filter(it => it.str.length > 0);
+    const rawItems = [];
+    for (const it of tc.items) {
+      const str = (it.str || "").trim();
+      if (!str) continue;
+      const x = it.transform[4], y = it.transform[5], cx = x + (it.width || 0) / 2;
+      if (rawItems.some(o => o.str === str && Math.abs(o.x - x) < 4 && Math.abs(o.y - y) < 4)) continue;
+      rawItems.push({ str, x, y, cx });
+    }
     if (rawItems.length > 0) sawAnyText = true;
 
     let hdrY = null, minHdrY = null;
@@ -130,7 +135,7 @@ window.parseQuotePdf = async function(buf) {
 
     const maxY = minHdrY !== null ? minHdrY - 2 : vp.height;
     const footItem = rawItems.find(it => it.y < maxY && /cena\s+celkem\s+za\s+polo|celkov[áa]\s+cena/i.test(it.str));
-    const minY = footItem ? footItem.y + 4 : 0;
+    const minY = footItem ? footItem.y + 8 : 0;
 
     const bodyItems = rawItems.filter(it => it.y < maxY && it.y > minY).sort((a,b) => b.y - a.y || a.x - b.x);
     const rows = [];
@@ -149,7 +154,9 @@ window.parseQuotePdf = async function(buf) {
         else if (it.cx < colBounds.b5) cols[4].push(it.str);
         else cols[5].push(it.str);
       });
-      const inst = parseCzNum(cols[5].join(""));
+
+      const instUnique = Array.from(new Set(cols[5])).filter(s => !/\bkč\b/i.test(s));
+      const inst = parseCzNum(instUnique.join(""));
       if (inst && inst > 0) totalInst = round2(totalInst + inst);
 
       const popis = cols[0].join(" ").trim(), typ = cols[1].join(" ").trim();
