@@ -54,6 +54,7 @@ const round2 = n => Math.round((Number(n)||0)*100)/100;
 const fmtKc = n => (Number(n)||0).toLocaleString("cs-CZ",{minimumFractionDigits:2,maximumFractionDigits:2})+" Kč";
 const fmtNum = n => { const x=Number(n)||0; return Number.isInteger(x)?String(x):x.toLocaleString("cs-CZ",{maximumFractionDigits:2}); };
 const esc = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const normTxt = s => String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 const cleanObj = o => JSON.parse(JSON.stringify(o));
 
 function persistLocalOnly() {
@@ -286,7 +287,7 @@ function applyNoteChip(idx) {
   const list = Array.isArray(db.settings.noteTemplates) ? db.settings.noteTemplates : [];
   const txt = list[Number(idx)]; if (!txt) return;
   const cur = dlNote.value.trim();
-  if (!cur) dlNote.value = txt; else if (!cur.toLowerCase().includes(txt.toLowerCase())) dlNote.value = `${cur}. ${txt}`;
+  if (!cur) dlNote.value = txt; else if (!normTxt(cur).includes(normTxt(txt))) dlNote.value = `${cur}. ${txt}`;
   saveDraft();
 }
 function renderSupSigPreviews() {
@@ -421,11 +422,11 @@ window.onAresResult = str => {
 };
 
 function findCustomerByPco() {
-  const pco = dlPco.value.trim().toLowerCase();
+  const pco = normTxt(dlPco.value).trim();
   if (!pco) { openCustomerPicker(); return; }
-  const exact = db.customers.find(c => (c.pco||"").trim().toLowerCase() === pco);
+  const exact = db.customers.find(c => normTxt(c.pco).trim() === pco);
   if (exact) { applyCustomer(exact); alert(`Zákazník nalezen: ${exact.name}`); return; }
-  const matches = db.customers.filter(c => (c.pco||"").toLowerCase().includes(pco));
+  const matches = db.customers.filter(c => normTxt(c.pco).includes(pco));
   if (matches.length === 1) { applyCustomer(matches[0]); alert(`Zákazník nalezen: ${matches[0].name}`); }
   else if (matches.length > 1) { custSearch.value = dlPco.value.trim(); renderCustomersPicker(); openModal("modalCustomers"); }
   else alert("Zákazník s tímto číslem PCO zatím není uložený. Vyplňte odběratele níže a klikněte na „Uložit odběratele“.");
@@ -438,14 +439,14 @@ function saveCurrentCustomer() {
   const name = custName.value.trim(); if(!name){ alert("Zadejte název odběratele."); return; }
   const pco = dlPco.value.trim();
   const c = { id:"c_"+Date.now(), pco, ico:custIco.value.trim(), name, address:custAddress.value.trim(), dic:custDic.value.trim(), email:custEmail.value.trim() };
-  const idx = db.customers.findIndex(x => (pco && (x.pco||"").toLowerCase()===pco.toLowerCase()) || (c.ico && x.ico===c.ico) || x.name.toLowerCase()===c.name.toLowerCase());
+  const idx = db.customers.findIndex(x => (pco && normTxt(x.pco)===normTxt(pco)) || (c.ico && x.ico===c.ico) || normTxt(x.name)===normTxt(c.name));
   if (idx>=0) db.customers[idx]={...db.customers[idx],...c}; else db.customers.unshift(c);
   persist(true); alert(pco ? `Odběratel uložen pod PCO ${pco}.` : "Odběratel uložen.");
 }
 function openCustomerPicker() { custSearch.value = ""; renderCustomersPicker(); openModal("modalCustomers"); }
 function renderCustomersPicker() {
-  const q = (custSearch.value||"").trim().toLowerCase();
-  const list = db.customers.filter(c => (c.pco||"").toLowerCase().includes(q) || (c.name||"").toLowerCase().includes(q) || (c.ico||"").toLowerCase().includes(q) || (c.email||"").toLowerCase().includes(q));
+  const q = normTxt(custSearch.value).trim();
+  const list = db.customers.filter(c => !q || normTxt(c.pco).includes(q) || normTxt(c.name).includes(q) || normTxt(c.ico).includes(q) || normTxt(c.email).includes(q) || normTxt(c.address).includes(q));
   customersList.innerHTML = list.length ? list.map(c=>`
     <div class="list-card"><div class="list-card-main" data-id="${esc(c.id)}" onclick="pickCustomerById(this.dataset.id)" style="cursor:pointer;">
       <div class="list-card-title">${c.pco ? `[PCO ${esc(c.pco)}] ` : ""}${esc(c.name)}</div>
@@ -456,8 +457,8 @@ function pickCustomerById(id) { const c=db.customers.find(x=>x.id===id); if(c) a
 function deleteCustomerById(id) { db.customers=db.customers.filter(x=>x.id!==id); persist(true); renderCustomersPicker(); }
 
 function getSortedMaterials(q) {
-  const ql = (q||"").toLowerCase();
-  return db.materials.filter(m => m.name.toLowerCase().includes(ql) || (m.code||"").toLowerCase().includes(ql)).slice().sort((a,b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
+  const ql = normTxt(q).trim();
+  return db.materials.filter(m => !ql || normTxt(m.name).includes(ql) || normTxt(m.code).includes(ql)).slice().sort((a,b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
 }
 function toggleMaterialFav(id) { const m = db.materials.find(x => x.id === id); if (!m) return; m.fav = !m.fav; persist(true); renderMaterials(); }
 function renderMaterials() {
@@ -510,7 +511,7 @@ function submitCustomItem() {
   if(!name){ alert("Zadejte název."); return; }
   currentNote.items.push({name,qty,unit,price});
   let addedCat = false;
-  if(customSaveToCatalog.checked && !db.materials.some(m=>m.name.toLowerCase()===name.toLowerCase())) {
+  if(customSaveToCatalog.checked && !db.materials.some(m=>normTxt(m.name)===normTxt(name))) {
     db.materials.unshift({id:"m_"+Date.now(),name,unit,price:"",code:"",fav:false}); addedCat = true;
   }
   persist(addedCat); renderNoteItems(); saveDraft(); closeModal("modalCustomItem");
@@ -559,8 +560,8 @@ function toggleHistMonth(ym) { if (expandedHistMonths.has(ym)) expandedHistMonth
 
 function renderHistory() {
   const mode = document.getElementById("histMonthFilter").value || "RECENT_AND_MONTHS";
-  const q = (histSearch.value||"").trim().toLowerCase(), cutoff30 = getCutoff30ISO();
-  const matchesSearch = n => !q || (n.pco||n.orderNum||"").toLowerCase().includes(q) || (n.customer?.name||"").toLowerCase().includes(q) || formatDateCz(n.date).toLowerCase().includes(q);
+  const q = normTxt(histSearch.value).trim(), cutoff30 = getCutoff30ISO();
+  const matchesSearch = n => !q || normTxt(n.pco||n.orderNum).includes(q) || normTxt(n.customer?.name).includes(q) || normTxt(formatDateCz(n.date)).includes(q);
 
   if (mode === "RECENT_AND_MONTHS") {
     const searched = sortNotesNewest(db.notes.filter(matchesSearch));
