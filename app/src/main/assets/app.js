@@ -46,14 +46,8 @@ function defaultData() {
 }
 let db = defaultData(), currentNote = null;
 
-const todayISO = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-};
-const getCutoff30ISO = () => {
-  const d = new Date(); d.setDate(d.getDate() - 30);
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-};
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const getCutoff30ISO = () => { const d = new Date(); d.setDate(d.getDate() - 30); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 const formatDateCz = iso => { if(!iso) return ""; const p = iso.split("-"); return p.length===3 ? `${+p[2]}.${+p[1]}.${p[0]}` : iso; };
 const hasPrice = v => v !== "" && v !== null && v !== undefined && !isNaN(Number(v));
 const round2 = n => Math.round((Number(n)||0)*100)/100;
@@ -126,9 +120,7 @@ async function initFirebase() {
       loadScript("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"),
       loadScript("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js")
     ]);
-    fbApp = firebase.initializeApp(FIREBASE_CONFIG);
-    fbAuth = firebase.auth();
-    fsDb = firebase.firestore();
+    fbApp = firebase.initializeApp(FIREBASE_CONFIG); fbAuth = firebase.auth(); fsDb = firebase.firestore();
     try { await fsDb.enablePersistence({ synchronizeTabs: true }); } catch(_){}
 
     fbAuth.onAuthStateChanged(async user => {
@@ -260,215 +252,32 @@ function syncEditorToNote() {
   currentNote.note = dlNote.value.trim(); currentNote.includeSupplierSig = dlIncludeSupSig.checked;
 }
 
-/* ---------------- QUOTE IMPORT (PDF & XLSX) ---------------- */
 function triggerQuoteImport() {
   syncEditorToNote();
   if (currentNote.items.length > 0 && !confirm("Vytvořit dodací list z nabídky? Aktuálně rozepsané položky budou nahrazeny.")) return;
   document.getElementById("quoteFileInput").click();
 }
-
-function parseCzNum(raw) {
-  if (raw === null || raw === undefined) return null;
-  if (typeof raw === "number") return isNaN(raw) ? null : raw;
-  const s = String(raw).replace(/\u00A0/g, " ").replace(/Kč/gi, "").replace(/\s+/g, "").replace(",", ".").trim();
-  if (!s || !/^-?\d+(\.\d+)?$/.test(s)) return null;
-  const n = Number(s);
-  return isNaN(n) ? null : n;
-}
-
 async function onQuoteFileSelected(input) {
-  const file = input.files && input.files[0];
-  input.value = "";
-  if (!file) return;
+  const file = input.files && input.files[0]; input.value = ""; if (!file) return;
   try {
-    const buf = await file.arrayBuffer();
-    const u8 = new Uint8Array(buf);
+    if (!window.parseQuotePdf || !window.parseQuoteExcel) await loadScript("quote-import.js");
+    const buf = await file.arrayBuffer(), u8 = new Uint8Array(buf);
     const isPdf = (u8[0] === 0x25 && u8[1] === 0x50 && u8[2] === 0x44 && u8[3] === 0x46) || file.name.toLowerCase().endsWith(".pdf");
     const isZip = (u8[0] === 0x50 && u8[1] === 0x4B) || file.name.toLowerCase().endsWith(".xlsx");
     let parsed;
-    if (isPdf) parsed = await parseQuotePdf(buf);
-    else if (isZip) parsed = await parseQuoteExcel(buf);
+    if (isPdf) parsed = await window.parseQuotePdf(buf);
+    else if (isZip) parsed = await window.parseQuoteExcel(buf);
     else throw new Error("Podporovány jsou jen soubory PDF a XLSX.");
-    applyParsedQuote(parsed);
+    if (!parsed || !parsed.items || !parsed.items.length) { alert("V souboru nebyly rozpoznány žádné položky nabídky."); return; }
+    const n = emptyNoteTemplate();
+    if (parsed.customerName) n.customer.name = parsed.customerName;
+    n.items = parsed.items; currentNote = n; fillEditorFromNote(); saveDraft();
+    alert(`Načteno ${n.items.length} položek z nabídky${n.customer.name ? ` (${n.customer.name})` : ""}.`);
   } catch (e) {
     alert("Nepodařilo se načíst nabídku: " + (e.message || "neznámý formát"));
   }
 }
 
-function applyParsedQuote(res) {
-  if (!res || !res.items || !res.items.length) {
-    alert("V souboru nebyly rozpoznány žádné položky nabídky.");
-    return;
-  }
-  const n = emptyNoteTemplate();
-  if (res.customerName) n.customer.name = res.customerName;
-  n.items = res.items;
-  currentNote = n;
-  fillEditorFromNote();
-  saveDraft();
-  alert(`Načteno ${n.items.length} položek z nabídky${n.customer.name ? ` (${n.customer.name})` : ""}.`);
-}
-
-function cleanQuoteCustomerText(lines) {
-  const skip = /^(cctv|ezs|pzts|ezs\s*\/\s*cctv|cenov[áa]\s+kalkulace|zabezpe[čc]ovac[íi]ho|safeguard|a\.s\.|uveden[áa]\s+cena)/i;
-  const kept = lines.map(s => s.trim()).filter(s => s && !skip.test(s) && !/kč$/i.test(s) && !/^\d[\d\s]*$/.test(s));
-  return kept.join(", ").trim();
-}
-
-async function parseQuoteExcel(buf) {
-  if (!window.ExcelJS) await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(buf);
-  const ws = wb.worksheets[0];
-  if (!ws) throw new Error("Sešit je prázdný.");
-
-  const cellText = cell => {
-    if (!cell) return "";
-    let v = cell.value;
-    if (v && typeof v === "object") {
-      if (v.richText) return v.richText.map(r => r.text).join("");
-      if (v.result !== undefined) v = v.result;
-      else if (v.text !== undefined) v = v.text;
-    }
-    return v === null || v === undefined ? "" : String(v).trim();
-  };
-
-  let hdrRow = -1, colPopis = 1, colTyp = 2, colKus = 3, colCenaKus = 4, colCenaInst = 6;
-  for (let r = 1; r <= Math.min(35, ws.rowCount); r++) {
-    const row = ws.getRow(r);
-    let foundPopis = 0, foundTypOrKus = 0;
-    row.eachCell({ includeEmpty: false }, (cell, cIdx) => {
-      const t = cellText(cell).toLowerCase();
-      if (t === "popis" || t.includes("popis")) foundPopis = cIdx;
-      if (t === "typ") colTyp = cIdx;
-      if (t.includes("kus") || t.includes("/m")) { colKus = cIdx; foundTypOrKus = cIdx; }
-      if (t.includes("cena kus")) colCenaKus = cIdx;
-      if (t.includes("instalace")) colCenaInst = cIdx;
-    });
-    if (foundPopis && (foundTypOrKus || colTyp)) { hdrRow = r; colPopis = foundPopis; break; }
-  }
-  if (hdrRow < 0) throw new Error("Hlavička tabulky (popis / typ / kusů) nebyla nalezena.");
-
-  const custLines = [];
-  for (let r = 1; r < hdrRow; r++) {
-    ws.getRow(r).eachCell({ includeEmpty: false }, (cell, cIdx) => {
-      if (cIdx >= colKus) {
-        const t = cellText(cell);
-        if (t) t.split(/\r?\n/).forEach(l => custLines.push(l));
-      }
-    });
-  }
-  const customerName = cleanQuoteCustomerText(custLines);
-
-  const items = [];
-  let totalInst = 0;
-  for (let r = hdrRow + 1; r <= ws.rowCount; r++) {
-    const row = ws.getRow(r);
-    const popis = cellText(row.getCell(colPopis));
-    const typ = cellText(row.getCell(colTyp));
-    const low = (popis + " " + typ).toLowerCase();
-    if (low.includes("cena celkem za") || low.includes("celková cena")) break;
-    if (!popis && !typ) continue;
-
-    const qty = parseCzNum(cellText(row.getCell(colKus)));
-    const price = parseCzNum(cellText(row.getCell(colCenaKus)));
-    const inst = parseCzNum(cellText(row.getCell(colCenaInst)));
-    if (inst && inst > 0) totalInst = round2(totalInst + inst);
-
-    const name = (popis && typ) ? `${popis} (${typ})` : (popis || typ);
-    items.push({ name, qty: (qty && qty > 0) ? round2(qty) : 1, unit: "ks", price: price !== null ? round2(price) : "" });
-  }
-  if (totalInst > 0) items.push({ name: "Montážní a instalační práce", qty: 1, unit: "kpl", price: totalInst });
-  return { customerName, items };
-}
-
-async function parseQuotePdf(buf) {
-  if (!window.pdfjsLib) {
-    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
-  }
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf), disableWorker: true }).promise;
-  const items = [];
-  let customerName = "", totalInst = 0;
-  let colBounds = null;
-
-  for (let pNum = 1; pNum <= pdf.numPages; pNum++) {
-    const page = await pdf.getPage(pNum);
-    const vp = page.getViewport({ scale: 1 });
-    const tc = await page.getTextContent();
-    const rawItems = tc.items
-      .map(it => ({ str: (it.str || "").trim(), x: it.transform[4], y: it.transform[5], cx: it.transform[4] + (it.width || 0) / 2 }))
-      .filter(it => it.str.length > 0);
-
-    let hdrY = null;
-    const popisHit = rawItems.find(it => /^popis$/i.test(it.str));
-    if (popisHit) {
-      hdrY = popisHit.y;
-      const hdrItems = rawItems.filter(it => Math.abs(it.y - hdrY) <= 18);
-      const findCx = rx => hdrItems.find(it => rx.test(it.str))?.cx;
-      const xPopis = popisHit.cx;
-      const xTyp = findCx(/^typ$/i) || (xPopis + 140);
-      const xKus = findCx(/kus|^\/m$/i) || (xTyp + 80);
-      const xCenaKus = findCx(/cena\s*kus|kus$/i) || (xKus + 50);
-      const xCenaCelkem = findCx(/celkem/i) || (xCenaKus + 55);
-      const xCenaInst = findCx(/instalace/i) || (xCenaCelkem + 55);
-      colBounds = {
-        b1: (xPopis + xTyp) / 2,
-        b2: (xTyp + xKus) / 2,
-        b3: (xKus + xCenaKus) / 2,
-        b4: (xCenaKus + xCenaCelkem) / 2,
-        b5: (xCenaCelkem + xCenaInst) / 2
-      };
-
-      if (pNum === 1 && !customerName) {
-        const boxItems = rawItems.filter(it => it.y > hdrY + 25 && it.x > vp.width * 0.52).sort((a,b) => b.y - a.y || a.x - b.x);
-        const boxRows = [];
-        for (const it of boxItems) {
-          const row = boxRows.find(r => Math.abs(r.y - it.y) <= 5);
-          if (row) row.parts.push(it); else boxRows.push({ y: it.y, parts: [it] });
-        }
-        const lines = boxRows.map(r => r.parts.sort((a,b)=>a.x-b.x).map(p=>p.str).join(" "));
-        customerName = cleanQuoteCustomerText(lines);
-      }
-    }
-    if (!colBounds) continue;
-
-    const footItem = rawItems.find(it => /cena\s+celkem\s+za|celkov[áa]\s+cena/i.test(it.str));
-    const maxY = hdrY !== null ? hdrY - 12 : vp.height;
-    const minY = footItem ? footItem.y + 4 : 0;
-
-    const bodyItems = rawItems.filter(it => it.y < maxY && it.y > minY).sort((a,b) => b.y - a.y || a.x - b.x);
-    const rows = [];
-    for (const it of bodyItems) {
-      const row = rows.find(r => Math.abs(r.y - it.y) <= 4.5);
-      if (row) row.parts.push(it); else rows.push({ y: it.y, parts: [it] });
-    }
-
-    for (const row of rows) {
-      const cols = [[], [], [], [], [], []];
-      row.parts.sort((a,b) => a.x - b.x).forEach(it => {
-        if (it.cx < colBounds.b1) cols[0].push(it.str);
-        else if (it.cx < colBounds.b2) cols[1].push(it.str);
-        else if (it.cx < colBounds.b3) cols[2].push(it.str);
-        else if (it.cx < colBounds.b4) cols[3].push(it.str);
-        else if (it.cx < colBounds.b5) cols[4].push(it.str);
-        else cols[5].push(it.str);
-      });
-      const popis = cols[0].join(" ").trim(), typ = cols[1].join(" ").trim();
-      if (!popis && !typ) continue;
-      const qty = parseCzNum(cols[2].join(""));
-      const price = parseCzNum(cols[3].join(""));
-      const inst = parseCzNum(cols[5].join(""));
-      if (inst && inst > 0) totalInst = round2(totalInst + inst);
-      const name = (popis && typ) ? `${popis} (${typ})` : (popis || typ);
-      items.push({ name, qty: (qty && qty > 0) ? round2(qty) : 1, unit: "ks", price: price !== null ? round2(price) : "" });
-    }
-    if (footItem) break;
-  }
-  if (totalInst > 0) items.push({ name: "Montážní a instalační práce", qty: 1, unit: "kpl", price: totalInst });
-  return { customerName, items };
-}
-
-/* ---------------- NOTE CHIPS, SIGS, LOGO ---------------- */
 function renderNoteChips() {
   const list = Array.isArray(db.settings.noteTemplates) ? db.settings.noteTemplates : [];
   noteChips.innerHTML = list.map((t, idx) => `<button class="note-chip" type="button" data-idx="${idx}" onclick="applyNoteChip(this.dataset.idx)">+ ${esc(t)}</button>`).join("");
