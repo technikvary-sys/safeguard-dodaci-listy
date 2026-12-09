@@ -175,6 +175,8 @@
 <section id="view-editor" class="view active">
   <div class="card">
     <div class="card-title"><span>Hlavička dodacího listu</span><button class="btn btn-outline btn-sm" onclick="confirmNewDeliveryNote()">+ Nový prázdný</button></div>
+    <button class="btn btn-outline btn-block btn-sm" style="margin-bottom:10px;border-color:var(--accent);color:var(--accent);" type="button" onclick="triggerQuoteImport()">📥 Načíst z cenové nabídky (PDF / Excel)</button>
+    <input id="quoteFileInput" type="file" accept=".pdf,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none;" onchange="onQuoteFileSelected(this)" />
     <label>Datum vystavení</label>
     <input id="dlDate" type="date" />
     <label>Číslo PCO (podle něj lze najít uloženého zákazníka)</label>
