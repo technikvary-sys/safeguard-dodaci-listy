@@ -708,8 +708,8 @@ function openPreviewForNote(noteObj) {
   printArea.innerHTML = `
     <div class="dl-top"><div class="dl-top-left">${logoHtml}<span class="dl-title">DODACÍ LIST</span></div></div>
     <div class="dl-parties">
-      <div class="dl-party"><div><div class="dl-party-lbl">Dodavatel:</div><div class="dl-party-name">${esc(s.companyName)}</div><div>${esc(s.companyAddress)}</div><div style="font-size:10.5px;margin-top:2px;">${esc(s.companyContact)}</div></div><div class="dl-party-ids">IČ: <strong>${esc(s.companyIco)}</strong>${dicSup}</div></div>
-      <div class="dl-party"><div><div class="dl-party-lbl">Odběratel:</div><div class="dl-party-name">${esc(cust.name||"—")}</div><div>${esc(cust.address)}</div>${custEmailHtml}</div><div class="dl-party-ids">${cust.ico?`IČ: <strong>${esc(cust.ico)}</strong>`:"IČ:"}${dicCust}</div></div>
+      <div class="dl-party"><div><div class="dl-party-lbl">Dodavatel:</div><div class="dl-party-name">${esc(s.companyName)}</div><div>${esc(s.companyAddress)}</div><div style="font-size:10.5px;margin-top:2px;">${esc(s.companyContact)}</div></div><div class="dl-party-ids">IČO: <strong>${esc(s.companyIco)}</strong>${dicSup}</div></div>
+      <div class="dl-party"><div><div class="dl-party-lbl">Odběratel:</div><div class="dl-party-name">${esc(cust.name||"—")}</div><div>${esc(cust.address)}</div>${custEmailHtml}</div><div class="dl-party-ids">${cust.ico?`IČO: <strong>${esc(cust.ico)}</strong>`:"IČO:"}${dicCust}</div></div>
     </div>
     <div class="dl-meta-row"><div>Datum vystavení: <strong>${formatDateCz(n.date)}</strong></div><div>Číslo PCO: <strong>${esc(pcoVal)}</strong></div></div>
     <div class="dl-main-box">
@@ -745,10 +745,10 @@ async function downloadExcelWeb(note, settings) {
     const s = settings || {}, n = note || {}, dateStr = formatDateCz(n.date || ""), pcoStr = n.pco || n.orderNum || "";
     const supLines = [s.companyName || ""];
     if (s.companyAddress) supLines.push(s.companyAddress); if (s.companyContact) supLines.push(s.companyContact);
-    supLines.push(`IČ: ${s.companyIco || ""}`); if (s.showDic && s.companyDic) supLines.push(`DIČ: ${s.companyDic}`);
+    supLines.push(`IČO: ${s.companyIco || ""}`); if (s.showDic && s.companyDic) supLines.push(`DIČ: ${s.companyDic}`);
     const cust = n.customer || {}, custLines = [cust.name || "—"];
     if (cust.address) custLines.push(cust.address); if (cust.email) custLines.push(cust.email);
-    custLines.push(cust.ico ? `IČ: ${cust.ico}` : "IČ:"); if (cust.dic) custLines.push(`DIČ: ${cust.dic}`);
+    custLines.push(cust.ico ? `IČO: ${cust.ico}` : "IČO:"); if (cust.dic) custLines.push(`DIČ: ${cust.dic}`);
 
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("Dodací list", { pageSetup: { paperSize: 9, orientation: "landscape", scale: 68, margins: { left: 0.35, right: 0.35, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } } });
