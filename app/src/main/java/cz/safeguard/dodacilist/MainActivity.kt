@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -390,6 +391,51 @@ class MainActivity : AppCompatActivity() {
                         Toast.makeText(
                             this@MainActivity,
                             "Nepodařilo se vytvořit PDF: ${e.message ?: "chyba"}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun shareExcelBase64(fileName: String, base64Data: String) {
+            Thread {
+                try {
+                    val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_").let {
+                        if (it.endsWith(".xlsx", ignoreCase = true)) it else "$it.xlsx"
+                    }
+                    val bytes = Base64.decode(base64Data, Base64.DEFAULT)
+                    val excelDir = File(cacheDir, "excels").apply { mkdirs() }
+                    excelDir.listFiles()?.forEach { if (it.isFile) it.delete() }
+                    val excelFile = File(excelDir, safeName)
+                    excelFile.writeBytes(bytes)
+
+                    val uri = FileProvider.getUriForFile(
+                        this@MainActivity,
+                        "${packageName}.fileprovider",
+                        excelFile
+                    )
+
+                    runOnUiThread {
+                        val baseTitle = safeName.removeSuffix(".xlsx")
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_SUBJECT, baseTitle)
+                            putExtra(Intent.EXTRA_TEXT, baseTitle)
+                            clipData = ClipData.newRawUri(safeName, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        val chooser = Intent.createChooser(shareIntent, "Sdílet Excel ($safeName)")
+                        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        startActivity(chooser)
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Nepodařilo se vytvořit Excel: ${e.message ?: "chyba"}",
                             Toast.LENGTH_LONG
                         ).show()
                     }
