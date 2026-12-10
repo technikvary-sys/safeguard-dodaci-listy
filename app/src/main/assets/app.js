@@ -729,9 +729,11 @@ function openPreviewForNote(noteObj) {
 const closePreview = () => previewOverlay.classList.remove("open");
 
 function buildNoteBaseName(n) {
-  const p = (n.pco || n.orderNum || "").trim(), c = (n.customer?.name || "").trim(), d = (n.date || todayISO()).trim();
-  const raw = (p && c) ? `DL_PCO_${p}_${c.slice(0,22)}` : (p ? `DL_PCO_${p}` : (c ? `DL_${c.slice(0,25)}` : `DL_${d}`));
-  return raw.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\/\\]/g,"-").replace(/[^a-zA-Z0-9._-]/g,"_").replace(/_+/g,"_").replace(/^[_.-]+|[_.-]+$/g,"") || "Dodaci_list";
+  const p = (n.pco || n.orderNum || "").trim(), c = (n.customer?.name || "").trim();
+  const datePart = formatDateCz((n.date || todayISO()).trim()) || formatDateCz(todayISO());
+  const prefixRaw = (p && c) ? `DL_PCO_${p}_${c.slice(0,22)}` : (p ? `DL_PCO_${p}` : (c ? `DL_${c.slice(0,25)}` : "DL"));
+  const prefix = prefixRaw.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\/\\]/g,"-").replace(/[^a-zA-Z0-9._-]/g,"_").replace(/_+/g,"_").replace(/^[_.-]+|[_.-]+$/g,"") || "DL";
+  return `${prefix}_${datePart}`;
 }
 const triggerPrint = () => { const j = buildNoteBaseName(previewNoteRef || currentNote); if(window.AndroidApp&&AndroidApp.printDocument) AndroidApp.printDocument(j); else window.print(); };
 function sharePreviewPdf() { const n = previewNoteRef || currentNote; if (window.AndroidApp && AndroidApp.sharePdf) AndroidApp.sharePdf(JSON.stringify({ note: n, settings: db.settings })); else window.print(); }
