@@ -32,21 +32,24 @@ object ExportHelper {
     fun buildSafeBaseName(note: JSONObject): String {
         val pco = note.optString("pco", "").ifBlank { note.optString("orderNum", "") }.trim()
         val custName = note.optJSONObject("customer")?.optString("name", "")?.trim() ?: ""
-        val dateStr = note.optString("date", "").trim()
-        val raw = when {
+        val rawDate = note.optString("date", "").trim()
+        val datePart = formatDateCz(rawDate).ifBlank {
+            formatDateCz(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()))
+        }
+        val prefixRaw = when {
             pco.isNotEmpty() && custName.isNotEmpty() -> "DL_PCO_${pco}_${custName.take(22)}"
             pco.isNotEmpty() -> "DL_PCO_$pco"
             custName.isNotEmpty() -> "DL_${custName.take(25)}"
-            dateStr.isNotEmpty() -> "DL_$dateStr"
-            else -> "Dodaci_list"
+            else -> "DL"
         }
-        val ascii = Normalizer.normalize(raw, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
-        return ascii
+        val ascii = Normalizer.normalize(prefixRaw, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+        val prefix = ascii
             .replace(Regex("[/\\\\]"), "-")
             .replace(Regex("[^a-zA-Z0-9._-]"), "_")
             .replace(Regex("_+"), "_")
             .trim('_', '.', '-')
-            .ifBlank { "Dodaci_list" }
+            .ifBlank { "DL" }
+        return "${prefix}_$datePart"
     }
 
     fun generateDeliveryNoteXlsx(note: JSONObject, settings: JSONObject, outFile: File) {
