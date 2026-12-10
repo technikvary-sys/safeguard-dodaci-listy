@@ -114,7 +114,7 @@ function handleCloudBadgeClick() {
 
 async function initFirebase() {
   updateCloudUi(navigator.onLine ? "signedout" : "offline", navigator.onLine ? "Připojuji se ke cloudu..." : "Bez připojení k internetu.");
-  if (!isAndroid) loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js").catch(()=>{});
+  loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js").catch(()=>{});
   try {
     await loadScript("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js");
     await Promise.all([
@@ -597,7 +597,7 @@ function shareNotePdfById(id) {
 }
 function shareNoteExcelById(id) {
   const f = db.notes.find(n => n.id === id); if (!f) return;
-  if (window.AndroidApp && AndroidApp.shareExcel) AndroidApp.shareExcel(JSON.stringify({ note: f, settings: db.settings })); else downloadExcelWeb(f, db.settings);
+  downloadExcelWeb(f, db.settings);
 }
 function loadNoteFromHistory(id) {
   const f = db.notes.find(n=>n.id===id); if(!f) return;
@@ -735,14 +735,23 @@ function buildNoteBaseName(n) {
 }
 const triggerPrint = () => { const j = buildNoteBaseName(previewNoteRef || currentNote); if(window.AndroidApp&&AndroidApp.printDocument) AndroidApp.printDocument(j); else window.print(); };
 function sharePreviewPdf() { const n = previewNoteRef || currentNote; if (window.AndroidApp && AndroidApp.sharePdf) AndroidApp.sharePdf(JSON.stringify({ note: n, settings: db.settings })); else window.print(); }
-function sharePreviewExcel() { const n = previewNoteRef || currentNote; if (window.AndroidApp && AndroidApp.shareExcel) AndroidApp.shareExcel(JSON.stringify({ note: n, settings: db.settings })); else downloadExcelWeb(n, db.settings); }
+function sharePreviewExcel() { const n = previewNoteRef || currentNote; downloadExcelWeb(n, db.settings); }
 function shareCurrentPdf() { saveCurrentDeliveryNote(false); if (window.AndroidApp && AndroidApp.sharePdf) AndroidApp.sharePdf(JSON.stringify({ note: currentNote, settings: db.settings })); else { openPreviewForNote(currentNote); setTimeout(() => window.print(), 250); } }
-function shareCurrentExcel() { saveCurrentDeliveryNote(false); if (window.AndroidApp && AndroidApp.shareExcel) AndroidApp.shareExcel(JSON.stringify({ note: currentNote, settings: db.settings })); else downloadExcelWeb(currentNote, db.settings); }
+function shareCurrentExcel() { saveCurrentDeliveryNote(false); downloadExcelWeb(currentNote, db.settings); }
+
+function u8ToBase64(u8) {
+  let bin = "";
+  for (let i = 0; i < u8.length; i += 0x8000) {
+    bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
 
 async function downloadExcelWeb(note, settings) {
+  const s = settings || {}, n = note || {};
   try {
     if (!window.ExcelJS) await loadScript("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");
-    const s = settings || {}, n = note || {}, dateStr = formatDateCz(n.date || ""), pcoStr = n.pco || n.orderNum || "";
+    const dateStr = formatDateCz(n.date || ""), pcoStr = n.pco || n.orderNum || "";
     const supLines = [s.companyName || ""];
     if (s.companyAddress) supLines.push(s.companyAddress); if (s.companyContact) supLines.push(s.companyContact);
     supLines.push(`IČO: ${s.companyIco || ""}`); if (s.showDic && s.companyDic) supLines.push(`DIČ: ${s.companyDic}`);
@@ -823,12 +832,21 @@ async function downloadExcelWeb(note, settings) {
     styleRange(sigR, 1, sigR, 6, { font: fontReg, border: borderAll, alignment: { horizontal: "left", vertical: "top" } }); ws.mergeCells(`A${sigR}:B${sigR}`); ws.mergeCells(`C${sigR}:F${sigR}`);
 
     const buf = await wb.xlsx.writeBuffer();
+    const fileName = buildNoteBaseName(n) + ".xlsx";
+    if (window.AndroidApp && AndroidApp.shareExcelBase64) {
+      AndroidApp.shareExcelBase64(fileName, u8ToBase64(new Uint8Array(buf)));
+      return;
+    }
     const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     const url = URL.createObjectURL(blob), a = document.createElement("a");
-    a.href = url; a.download = buildNoteBaseName(n) + ".xlsx"; document.body.appendChild(a); a.click();
+    a.href = url; a.download = fileName; document.body.appendChild(a); a.click();
     setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
   } catch (e) {
-    alert("Nepodařilo se vytvořit Excel: " + (e.message || "chyba"));
+    if (window.AndroidApp && AndroidApp.shareExcel) {
+      AndroidApp.shareExcel(JSON.stringify({ note: n, settings: s }));
+    } else {
+      alert("Nepodařilo se vytvořit Excel: " + (e.message || "chyba"));
+    }
   }
 }
 
